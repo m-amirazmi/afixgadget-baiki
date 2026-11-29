@@ -11,8 +11,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 ## Project architecture
 
 Before feature work, read
-[the Baiki POS requirements](docs/requirements/baiki-pos-requirements.md) and
-[the architecture guide](docs/architecture.md). The requirements document is
+[the Baiki POS requirements](docs/baiki-pos-requirements.md),
+[the architecture guide](docs/architecture.md), [database](docs/database.md) and [workflow](docs/workflow.md). The requirements document is
 the source of truth for product scope, behavior, security, data model, and the
 target stack. The architecture guide describes the existing scaffold; where
 it conflicts with the requirements, follow the requirements and reconcile the
