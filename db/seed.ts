@@ -1,9 +1,9 @@
-import "server-only"
+import "server-only";
 
-import "dotenv/config"
-import { createHmac } from "node:crypto"
-import { hashPassword } from "better-auth/crypto"
-import { db, client } from "./index"
+import "dotenv/config";
+import { createHmac } from "node:crypto";
+import { hashPassword } from "better-auth/crypto";
+import { db, client } from "./index";
 import {
   accounts,
   brands,
@@ -15,21 +15,21 @@ import {
   users,
   type CategoryScope,
   type User,
-} from "./schema"
+} from "./schema";
 
-const SHOP_SETTINGS_ID = "00000000-0000-4000-8000-000000000001"
-const HQ_OUTLET_ID = "00000000-0000-4000-8000-000000000101"
-const BRANCH_OUTLET_ID = "00000000-0000-4000-8000-000000000102"
+const SHOP_SETTINGS_ID = "00000000-0000-4000-8000-000000000001";
+const HQ_OUTLET_ID = "00000000-0000-4000-8000-000000000101";
+const BRANCH_OUTLET_ID = "00000000-0000-4000-8000-000000000102";
 
-const OWNER_USER_ID = "seed-user-owner"
-const OWNER_EMAIL = process.env.SEED_OWNER_EMAIL ?? "owner@afixgadget.my"
-const OWNER_PASSWORD = process.env.SEED_OWNER_PASSWORD ?? "Admin@12345"
+const OWNER_USER_ID = "seed-user-owner";
+const OWNER_EMAIL = process.env.SEED_OWNER_EMAIL ?? "owner@afixgadget.my";
+const OWNER_PASSWORD = process.env.SEED_OWNER_PASSWORD ?? "Admin@12345";
 
 const DEFAULT_MALAYSIAN_TNC = `1. DATA BACKUP: Customers are responsible for backing up all personal data prior to repair. AfixGadget is not liable for any data loss during diagnostics, software flashing, or hardware repair.
 2. LIQUID & MOTHERBOARD DAMAGE: Devices exposed to liquid or severe impact carry inherent diagnostic risks. Additional faults discovered during disassembly will be quoted before proceeding.
 3. SPARE PART WARRANTY: Replacement parts carry a 30-day warranty (90 days for premium grade screens/batteries) covering manufacturing defects only. Physical cracks, water ingress, tampered warranty seals, or third-party openings void warranty.
 4. UNCOLLECTED DEVICES: Repaired or cancelled devices must be collected within 30 days of notification. Storage fees or disposal policies apply after 60 days.
-5. DIAGNOSTIC FEE: Complex board-level diagnostics may incur a standard inspection fee if the customer declines the repair quote after teardown.`
+5. DIAGNOSTIC FEE: Complex board-level diagnostics may incur a standard inspection fee if the customer declines the repair quote after teardown.`;
 
 /**
  * Deterministic keyed HMAC-SHA256 hash for 4-digit staff PINs.
@@ -37,20 +37,20 @@ const DEFAULT_MALAYSIAN_TNC = `1. DATA BACKUP: Customers are responsible for bac
  */
 function hashStaffPin(pin: string): string {
   if (!/^\d{4}$/.test(pin)) {
-    throw new Error(`Invalid PIN format "${pin}": must be exactly 4 digits`)
+    throw new Error(`Invalid PIN format "${pin}": must be exactly 4 digits`);
   }
   const secret =
-    process.env.BETTER_AUTH_SECRET ?? "baiki-pos-dev-pin-secret-change-me"
-  return createHmac("sha256", secret).update(`pin:${pin}`).digest("hex")
+    process.env.BETTER_AUTH_SECRET ?? "baiki-pos-dev-pin-secret-change-me";
+  return createHmac("sha256", secret).update(`pin:${pin}`).digest("hex");
 }
 
 interface SeedStaffInput {
-  id: string
-  name: string
-  email: string
-  role: User["role"]
-  pin: string
-  outletId: string
+  id: string;
+  name: string;
+  email: string;
+  role: User["role"];
+  pin: string;
+  outletId: string;
 }
 
 const STARTER_STAFF: SeedStaffInput[] = [
@@ -94,22 +94,22 @@ const STARTER_STAFF: SeedStaffInput[] = [
     pin: "5555",
     outletId: BRANCH_OUTLET_ID,
   },
-]
+];
 
 interface SeedTaxonomyTree {
-  name: string
-  slug: string
-  icon: string
-  sortOrder: number
-  scopes: CategoryScope["scope"][]
+  name: string;
+  slug: string;
+  icon: string;
+  sortOrder: number;
+  scopes: CategoryScope["scope"][];
   brands: {
-    name: string
-    slug: string
+    name: string;
+    slug: string;
     models: {
-      name: string
-      slug: string
-    }[]
-  }[]
+      name: string;
+      slug: string;
+    }[];
+  }[];
 }
 
 const STARTER_TAXONOMY: SeedTaxonomyTree[] = [
@@ -254,15 +254,19 @@ const STARTER_TAXONOMY: SeedTaxonomyTree[] = [
     sortOrder: 7,
     scopes: ["REPAIR"],
     brands: [
-      { name: "Original / Service Pack", slug: "original-service-pack", models: [] },
+      {
+        name: "Original / Service Pack",
+        slug: "original-service-pack",
+        models: [],
+      },
       { name: "OEM / Aftermarket", slug: "oem-aftermarket", models: [] },
     ],
   },
-]
+];
 
 async function seed() {
-  console.log("Seeding Baiki POS database...")
-  const hashedOwnerPassword = await hashPassword(OWNER_PASSWORD)
+  console.log("Seeding Baiki POS database...");
+  const hashedOwnerPassword = await hashPassword(OWNER_PASSWORD);
 
   await db.transaction(async (tx) => {
     // 1. Shop Settings (single master row)
@@ -291,7 +295,7 @@ async function seed() {
             "Thank you for choosing AfixGadget! Scan QR code to track your repair.",
           tncContent: DEFAULT_MALAYSIAN_TNC,
         },
-      })
+      });
 
     // 2. Outlets (HQ + Branch)
     const starterOutlets = [
@@ -315,7 +319,7 @@ async function seed() {
         isHq: false,
         status: "ACTIVE" as const,
       },
-    ]
+    ];
 
     for (const outlet of starterOutlets) {
       await tx
@@ -332,12 +336,12 @@ async function seed() {
             isHq: outlet.isHq,
             status: outlet.status,
           },
-        })
+        });
     }
 
     // 3. Staff Users & Better Auth Credential Account for Owner
     for (const staff of STARTER_STAFF) {
-      const pinHash = hashStaffPin(staff.pin)
+      const pinHash = hashStaffPin(staff.pin);
 
       await tx
         .insert(users)
@@ -362,7 +366,7 @@ async function seed() {
             outletId: staff.outletId,
             status: "ACTIVE",
           },
-        })
+        });
     }
 
     await tx
@@ -382,7 +386,7 @@ async function seed() {
           userId: OWNER_USER_ID,
           password: hashedOwnerPassword,
         },
-      })
+      });
 
     // 4. Taxonomy: Categories -> Scopes -> Brands -> Models
     // Note: logoKey ("taxonomy/brands/<slug>.webp") and imageKey ("taxonomy/models/<slug>.webp")
@@ -406,7 +410,7 @@ async function seed() {
             status: "ACTIVE",
           },
         })
-        .returning({ id: categories.id })
+        .returning({ id: categories.id });
 
       for (const scope of cat.scopes) {
         await tx
@@ -417,7 +421,7 @@ async function seed() {
           })
           .onConflictDoNothing({
             target: [categoryScopes.categoryId, categoryScopes.scope],
-          })
+          });
       }
 
       for (const brand of cat.brands) {
@@ -437,7 +441,7 @@ async function seed() {
               status: "ACTIVE",
             },
           })
-          .returning({ id: brands.id })
+          .returning({ id: brands.id });
 
         for (const model of brand.models) {
           await tx
@@ -455,13 +459,13 @@ async function seed() {
                 name: model.name,
                 status: "ACTIVE",
               },
-            })
+            });
         }
       }
     }
-  })
+  });
 
-  console.log("Seed completed successfully.\n")
+  console.log("Seed completed successfully.\n");
   console.table(
     STARTER_STAFF.map((s) => ({
       name: s.name,
@@ -470,15 +474,15 @@ async function seed() {
       pin: s.pin,
       outlet: s.outletId === HQ_OUTLET_ID ? "HQ (Dungun)" : "Paka Branch",
     })),
-  )
-  console.log(`Owner Login -> ${OWNER_EMAIL} / ${OWNER_PASSWORD}`)
+  );
+  console.log(`Owner Login -> ${OWNER_EMAIL} / ${OWNER_PASSWORD}`);
 }
 
 seed()
   .catch((err) => {
-    console.error("Failed to seed database:", err)
-    process.exitCode = 1
+    console.error("Failed to seed database:", err);
+    process.exitCode = 1;
   })
   .finally(async () => {
-    await client.end()
-  })
+    await client.end();
+  });
