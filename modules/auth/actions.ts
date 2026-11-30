@@ -146,3 +146,54 @@ export async function verifyManagerPinAction(
     };
   }
 }
+
+export async function initEmailLoginTerminalAction(
+  preferredOutletId?: string,
+): Promise<AuthActionResult<{ role: StaffRole; outletId: string }>> {
+  try {
+    const state = await getOptionalCounterContext();
+    if (!state.terminalSession || !state.terminalUser) {
+      return {
+        ok: false,
+        error: "Terminal authentication failed.",
+        code: "UNAUTHENTICATED_TERMINAL",
+      };
+    }
+
+    const role = state.terminalUser.role;
+    if (role !== "OWNER" && role !== "OUTLET_MANAGER") {
+      return {
+        ok: false,
+        error: "Only Owner or Outlet Manager can sign in with email.",
+        code: "FORBIDDEN",
+      };
+    }
+
+    const targetOutletId =
+      role === "OUTLET_MANAGER"
+        ? state.terminalUser.outletId
+        : (preferredOutletId ??
+          state.outlet?.id ??
+          state.terminalUser.outletId);
+
+    if (!targetOutletId) {
+      return {
+        ok: false,
+        error: "Please select a branch outlet for this session.",
+        code: "OUTLET_REQUIRED",
+      };
+    }
+
+    const outlet = await setActiveOutletCookie(targetOutletId);
+    revalidatePath("/", "layout");
+    return { ok: true, data: { role, outletId: outlet.id } };
+  } catch (error) {
+    return {
+      ok: false,
+      error:
+        error instanceof Error
+          ? error.message
+          : "Failed to initialize branch session",
+    };
+  }
+}

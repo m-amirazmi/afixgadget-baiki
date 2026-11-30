@@ -7,9 +7,10 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-sans);
-  --font-mono: 'SF Mono', 'Fira Code', monospace;
-  --font-serif: Georgia, serif;
+  --font-sans: var(--font-outfit), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-fira-code), ui-monospace, SFMono-Regular, monospace;
+  --font-serif: var(--font-merriweather), Georgia, serif;
+  --font-heading: var(--font-outfit), ui-sans-serif, system-ui, sans-serif;
   --radius: 0.25rem;
   --tracking-tighter: calc(var(--tracking-normal) - 0.05em);
   --tracking-tight: calc(var(--tracking-normal) - 0.025em);
@@ -107,9 +108,6 @@
   --sidebar-accent-foreground: #ffd100;
   --sidebar-border: #303036;
   --sidebar-ring: #ffd100;
-  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', sans-serif;
-  --font-serif: Georgia, serif;
-  --font-mono: 'SF Mono', 'Fira Code', monospace;
   --shadow-color: #000000;
   --shadow-opacity: 0.05;
   --shadow-blur: 20px;
@@ -120,11 +118,16 @@
   --spacing: 0.25rem;
   --shadow-2xs: 0px 4px 20px 0px hsl(0 0% 0% / 0.03);
   --shadow-xs: 0px 4px 20px 0px hsl(0 0% 0% / 0.03);
-  --shadow-sm: 0px 4px 20px 0px hsl(0 0% 0% / 0.05), 0px 1px 2px -1px hsl(0 0% 0% / 0.05);
-  --shadow: 0px 4px 20px 0px hsl(0 0% 0% / 0.05), 0px 1px 2px -1px hsl(0 0% 0% / 0.05);
-  --shadow-md: 0px 4px 20px 0px hsl(0 0% 0% / 0.05), 0px 2px 4px -1px hsl(0 0% 0% / 0.05);
-  --shadow-lg: 0px 4px 20px 0px hsl(0 0% 0% / 0.05), 0px 4px 6px -1px hsl(0 0% 0% / 0.05);
-  --shadow-xl: 0px 4px 20px 0px hsl(0 0% 0% / 0.05), 0px 8px 10px -1px hsl(0 0% 0% / 0.05);
+  --shadow-sm:
+    0px 4px 20px 0px hsl(0 0% 0% / 0.05), 0px 1px 2px -1px hsl(0 0% 0% / 0.05);
+  --shadow:
+    0px 4px 20px 0px hsl(0 0% 0% / 0.05), 0px 1px 2px -1px hsl(0 0% 0% / 0.05);
+  --shadow-md:
+    0px 4px 20px 0px hsl(0 0% 0% / 0.05), 0px 2px 4px -1px hsl(0 0% 0% / 0.05);
+  --shadow-lg:
+    0px 4px 20px 0px hsl(0 0% 0% / 0.05), 0px 4px 6px -1px hsl(0 0% 0% / 0.05);
+  --shadow-xl:
+    0px 4px 20px 0px hsl(0 0% 0% / 0.05), 0px 8px 10px -1px hsl(0 0% 0% / 0.05);
   --shadow-2xl: 0px 4px 20px 0px hsl(0 0% 0% / 0.13);
   --tracking-normal: -0.022em;
 }
@@ -163,9 +166,6 @@
   --sidebar-accent-foreground: #ffd100;
   --sidebar-border: #303036;
   --sidebar-ring: #ffd100;
-  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', sans-serif;
-  --font-serif: Georgia, serif;
-  --font-mono: 'SF Mono', 'Fira Code', monospace;
   --shadow-color: #000000;
   --shadow-opacity: 0.4;
   --shadow-blur: 30px;
@@ -174,14 +174,19 @@
   --shadow-offset-y: 10px;
   --letter-spacing: -0.022em;
   --spacing: 0.25rem;
-  --shadow-2xs: 0px 10px 30px 0px hsl(0 0% 0% / 0.20);
-  --shadow-xs: 0px 10px 30px 0px hsl(0 0% 0% / 0.20);
-  --shadow-sm: 0px 10px 30px 0px hsl(0 0% 0% / 0.40), 0px 1px 2px -1px hsl(0 0% 0% / 0.40);
-  --shadow: 0px 10px 30px 0px hsl(0 0% 0% / 0.40), 0px 1px 2px -1px hsl(0 0% 0% / 0.40);
-  --shadow-md: 0px 10px 30px 0px hsl(0 0% 0% / 0.40), 0px 2px 4px -1px hsl(0 0% 0% / 0.40);
-  --shadow-lg: 0px 10px 30px 0px hsl(0 0% 0% / 0.40), 0px 4px 6px -1px hsl(0 0% 0% / 0.40);
-  --shadow-xl: 0px 10px 30px 0px hsl(0 0% 0% / 0.40), 0px 8px 10px -1px hsl(0 0% 0% / 0.40);
-  --shadow-2xl: 0px 10px 30px 0px hsl(0 0% 0% / 1.00);
+  --shadow-2xs: 0px 10px 30px 0px hsl(0 0% 0% / 0.2);
+  --shadow-xs: 0px 10px 30px 0px hsl(0 0% 0% / 0.2);
+  --shadow-sm:
+    0px 10px 30px 0px hsl(0 0% 0% / 0.4), 0px 1px 2px -1px hsl(0 0% 0% / 0.4);
+  --shadow:
+    0px 10px 30px 0px hsl(0 0% 0% / 0.4), 0px 1px 2px -1px hsl(0 0% 0% / 0.4);
+  --shadow-md:
+    0px 10px 30px 0px hsl(0 0% 0% / 0.4), 0px 2px 4px -1px hsl(0 0% 0% / 0.4);
+  --shadow-lg:
+    0px 10px 30px 0px hsl(0 0% 0% / 0.4), 0px 4px 6px -1px hsl(0 0% 0% / 0.4);
+  --shadow-xl:
+    0px 10px 30px 0px hsl(0 0% 0% / 0.4), 0px 8px 10px -1px hsl(0 0% 0% / 0.4);
+  --shadow-2xl: 0px 10px 30px 0px hsl(0 0% 0% / 1);
 }
 
 @layer base {
@@ -195,4 +200,17 @@
   html {
     @apply font-sans;
   }
+}
+
+/* AFIX GADGET Industrial Workshop Utilities */
+@utility afix-grid-bg {
+  background-color: #111114;
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+  background-size: 64px 64px;
+}
+
+@utility afix-accent-bar {
+  border-left: 3px solid #ffd100;
 }
