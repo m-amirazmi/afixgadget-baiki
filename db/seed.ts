@@ -1,8 +1,8 @@
 import "server-only";
 
 import "dotenv/config";
-import { createHmac } from "node:crypto";
 import { hashPassword } from "better-auth/crypto";
+import { hashStaffPin } from "../modules/auth/pin-hash";
 import { db, client } from "./index";
 import {
   accounts,
@@ -30,19 +30,6 @@ const DEFAULT_MALAYSIAN_TNC = `1. DATA BACKUP: Customers are responsible for bac
 3. SPARE PART WARRANTY: Replacement parts carry a 30-day warranty (90 days for premium grade screens/batteries) covering manufacturing defects only. Physical cracks, water ingress, tampered warranty seals, or third-party openings void warranty.
 4. UNCOLLECTED DEVICES: Repaired or cancelled devices must be collected within 30 days of notification. Storage fees or disposal policies apply after 60 days.
 5. DIAGNOSTIC FEE: Complex board-level diagnostics may incur a standard inspection fee if the customer declines the repair quote after teardown.`;
-
-/**
- * Deterministic keyed HMAC-SHA256 hash for 4-digit staff PINs.
- * Preserves the unique index on `users.pin_hash` while preventing offline reversal.
- */
-function hashStaffPin(pin: string): string {
-  if (!/^\d{4}$/.test(pin)) {
-    throw new Error(`Invalid PIN format "${pin}": must be exactly 4 digits`);
-  }
-  const secret =
-    process.env.BETTER_AUTH_SECRET ?? "baiki-pos-dev-pin-secret-change-me";
-  return createHmac("sha256", secret).update(`pin:${pin}`).digest("hex");
-}
 
 interface SeedStaffInput {
   id: string;
