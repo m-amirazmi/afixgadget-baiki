@@ -568,7 +568,7 @@ export function RepairIntakeWizard({
   }
 
   return (
-    <div className="flex min-h-[calc(100dvh-5.5rem)] flex-col gap-5 sm:min-h-[calc(100dvh-6.5rem)]">
+    <div className="space-y-5 pb-48 sm:pb-24">
       <header className="flex flex-col gap-4 border border-border border-l-[3px] border-l-primary bg-card p-5 text-card-foreground sm:flex-row sm:items-end sm:justify-between sm:p-6 xl:mr-[21.25rem]">
         <div>
           <p className="text-xs font-bold tracking-widest text-muted-foreground uppercase">
@@ -1336,7 +1336,7 @@ export function RepairIntakeWizard({
         </div>
       </dialog>
 
-      <footer className="mt-auto flex flex-col-reverse gap-3 border-t border-border bg-background px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+      <footer className="fixed inset-x-0 bottom-0 z-30 flex flex-col-reverse gap-3 border-t border-border bg-background px-4 py-3 shadow-lg sm:flex-row sm:items-center sm:justify-between sm:px-6 xl:left-[var(--counter-sidebar-width)] xl:pr-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
           <Button
             type="button"
