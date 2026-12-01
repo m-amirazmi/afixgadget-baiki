@@ -64,22 +64,25 @@ export function CounterLoginPage({
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <LanguageSwitcher />
-            <ThemeSwitcher />
-            <span className="hidden items-center gap-2 border border-border bg-card px-3 py-1.5 font-mono text-xs text-muted-foreground sm:inline-flex">
-              <span
-                className={`h-2 w-2 rounded-full ${
-                  hasTerminalSession ? "bg-emerald-400" : "bg-[#ffd100]"
-                }`}
-              />
-              {hasTerminalSession
-                ? t("terminalActive")
-                : t("activationRequired")}
-            </span>
-          </div>
+          <span className="hidden items-center gap-2 border border-border bg-card px-3 py-1.5 font-mono text-xs text-muted-foreground sm:inline-flex">
+            <span
+              className={`h-2 w-2 rounded-full ${
+                hasTerminalSession ? "bg-emerald-400" : "bg-[#ffd100]"
+              }`}
+            />
+            {hasTerminalSession
+              ? t("terminalActive")
+              : t("activationRequired")}
+          </span>
         </div>
       </header>
+
+      <div className="relative z-10 hidden border-b border-border bg-background/80 px-4 py-2 sm:block sm:px-6">
+        <div className="mx-auto flex max-w-6xl justify-end gap-2">
+          <LanguageSwitcher />
+          <ThemeSwitcher />
+        </div>
+      </div>
 
       <div className="relative z-10 mx-auto grid w-full max-w-6xl flex-1 grid-cols-1 items-center gap-10 px-4 py-8 sm:px-6 lg:grid-cols-12">
         <section className="space-y-6 lg:col-span-6">
@@ -152,13 +155,17 @@ export function CounterLoginPage({
           )}
         </section>
 
-        <section className="flex justify-center lg:col-span-6 lg:justify-end">
+        <section className="flex flex-col items-center gap-3 lg:col-span-6 lg:items-end">
           <CounterLoginPanel
             outlets={outlets}
             initialOutletId={initialOutletId}
             hasTerminalSession={hasTerminalSession}
             terminalUserRole={terminalUserRole}
           />
+          <div className="flex w-full max-w-2xl justify-center gap-2 sm:hidden">
+            <LanguageSwitcher />
+            <ThemeSwitcher />
+          </div>
         </section>
       </div>
 

@@ -20,7 +20,6 @@ import {
   SelectContent,
   SelectItem,
   SelectTrigger,
-  SelectValue,
 } from "@/components/ui/select";
 import { authClient } from "@/lib/auth-client";
 import { useLanguage } from "@/modules/shared/language";
@@ -235,23 +234,25 @@ export function CounterLoginPanel({
   return (
     <div className="w-full max-w-2xl border border-border bg-card shadow-2xl">
       {/* 1. Active Branch Header Bar */}
-      <div className="border-b border-border bg-background px-5 py-3.5">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-base">
-            <Building2 className="h-4 w-4 text-primary" />
-            <span className="font-semibold tracking-wider text-muted-foreground uppercase">
-              {t("branch")}:
-            </span>
-            <span className="font-bold text-foreground uppercase">
-              {selectedOutlet ? selectedOutlet.name : t("chooseBranch")}
-            </span>
+      <div className="border-b border-border bg-background px-3 py-3 sm:px-5 sm:py-3.5">
+        <div className="flex items-start justify-between gap-2 sm:items-center">
+          <div className="flex min-w-0 flex-1 items-start gap-2 text-sm sm:items-center sm:text-base">
+            <Building2 className="mt-0.5 h-4 w-4 shrink-0 text-primary sm:mt-0" />
+            <div className="min-w-0 flex-1">
+              <span className="block text-xs font-semibold tracking-wider text-muted-foreground uppercase sm:inline sm:text-base">
+                {t("branch")}:
+              </span>
+              <span className="block truncate text-sm font-bold text-foreground uppercase sm:ml-2 sm:inline sm:text-base">
+                {selectedOutlet ? selectedOutlet.name : t("chooseBranch")}
+              </span>
+            </div>
           </div>
 
           {outlets.length > 1 && canSwitchOutlet && (
             <button
               type="button"
               onClick={() => setShowOutletPicker((prev) => !prev)}
-              className="text-sm font-bold tracking-wider text-primary uppercase hover:underline"
+              className="shrink-0 pt-0.5 text-xs font-bold tracking-wider text-primary uppercase hover:underline sm:pt-0 sm:text-sm"
             >
               {showOutletPicker ? t("close") : t("change")}
             </button>
@@ -264,10 +265,20 @@ export function CounterLoginPanel({
               value={selectedOutletId}
               onValueChange={(val) => val && void handleOutletChange(val)}
             >
-              <SelectTrigger className="h-9 rounded-[4px] border-border bg-card text-base font-semibold text-foreground uppercase focus:ring-primary">
-                <SelectValue placeholder={t("chooseBranch")} />
+              <SelectTrigger className="h-9 w-full min-w-0 rounded-none border border-border border-l-[3px] border-l-primary bg-card text-sm font-extrabold text-foreground uppercase focus:ring-primary sm:text-base">
+                <div className="flex min-w-0 items-center gap-2">
+                  <Building2 className="h-3.5 w-3.5 shrink-0 text-primary" />
+                  <span className="truncate">
+                    {selectedOutlet?.name ?? t("chooseBranch")}
+                  </span>
+                  {selectedOutlet?.isHq && (
+                    <span className="shrink-0 bg-primary px-1.5 py-0.5 text-xs font-black text-primary-foreground">
+                      HQ
+                    </span>
+                  )}
+                </div>
               </SelectTrigger>
-              <SelectContent className="rounded-[4px] border-border bg-popover text-popover-foreground">
+              <SelectContent className="rounded-none border-border bg-popover text-popover-foreground">
                 {outlets.map((outlet) => (
                   <SelectItem
                     key={outlet.id}
@@ -293,36 +304,40 @@ export function CounterLoginPanel({
           type="button"
           role="tab"
           aria-selected={mode === "PIN"}
+          aria-label={t("staffPin")}
           onClick={() => {
             setMode("PIN");
             setEmailError(null);
           }}
-          className={`flex cursor-pointer items-center justify-center gap-2 border-b-2 py-3.5 text-base font-bold tracking-wider uppercase transition-colors ${
+          className={`flex min-h-11 cursor-pointer items-center justify-center gap-1.5 border-b-2 px-2 py-2.5 text-sm font-bold tracking-wide uppercase transition-colors sm:gap-2 sm:py-3.5 sm:text-base sm:tracking-wider ${
             mode === "PIN"
               ? "border-primary bg-card text-primary"
               : "border-transparent text-muted-foreground hover:text-foreground"
           }`}
         >
-          <KeyRound className="h-3.5 w-3.5" />
-          {t("staffPin")}
+          <KeyRound className="hidden h-3.5 w-3.5 sm:block" />
+          <span className="sm:hidden">PIN</span>
+          <span className="hidden sm:inline">{t("staffPin")}</span>
         </button>
 
         <button
           type="button"
           role="tab"
           aria-selected={mode === "EMAIL"}
+          aria-label={t("ownerManager")}
           onClick={() => {
             setMode("EMAIL");
             setPinError(null);
           }}
-          className={`flex cursor-pointer items-center justify-center gap-2 border-b-2 py-3.5 text-base font-bold tracking-wider uppercase transition-colors ${
+          className={`flex min-h-11 cursor-pointer items-center justify-center gap-1.5 border-b-2 px-2 py-2.5 text-sm font-bold tracking-wide uppercase transition-colors sm:gap-2 sm:py-3.5 sm:text-base sm:tracking-wider ${
             mode === "EMAIL"
               ? "border-primary bg-card text-primary"
               : "border-transparent text-muted-foreground hover:text-foreground"
           }`}
         >
-          <Mail className="h-3.5 w-3.5" />
-          {t("ownerManager")}
+          <Mail className="hidden h-3.5 w-3.5 sm:block" />
+          <span className="sm:hidden">{t("emailShort")}</span>
+          <span className="hidden sm:inline">{t("ownerManager")}</span>
         </button>
       </div>
 
