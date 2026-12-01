@@ -65,10 +65,7 @@ type IntakeForm = {
 };
 
 type LookupState = "idle" | "loading" | "found" | "not-found" | "error";
-const CATEGORY_ICONS: Record<
-  string,
-  ComponentType<{ className?: string }>
-> = {
+const CATEGORY_ICONS: Record<string, ComponentType<{ className?: string }>> = {
   Smartphone,
   Tablet,
   Laptop,
@@ -257,7 +254,7 @@ export function RepairIntakeWizard({
       ];
   const [form, setForm] = useState<IntakeForm>(() => ({
     ...emptyForm(),
-    categoryId: hasSingleCategory ? repairCategories[0]?.id ?? "" : "",
+    categoryId: hasSingleCategory ? (repairCategories[0]?.id ?? "") : "",
   }));
   const [step, setStep] = useState(0);
   const [validationMessage, setValidationMessage] = useState<string | null>(
@@ -334,9 +331,7 @@ export function RepairIntakeWizard({
       const frame = window.requestAnimationFrame(() => {
         const content = termsContentRef.current;
         if (!content) return;
-        setTermsReadToEnd(
-          content.scrollHeight <= content.clientHeight + 1,
-        );
+        setTermsReadToEnd(content.scrollHeight <= content.clientHeight + 1);
         content.focus();
       });
       return () => window.cancelAnimationFrame(frame);
@@ -360,7 +355,9 @@ export function RepairIntakeWizard({
             ...current,
             customerName: "",
             customerNotes: "",
-            categoryId: hasSingleCategory ? repairCategories[0]?.id ?? "" : "",
+            categoryId: hasSingleCategory
+              ? (repairCategories[0]?.id ?? "")
+              : "",
             brandId: "",
             modelId: "",
             selectedIssueOptionIds: [],
@@ -433,7 +430,9 @@ export function RepairIntakeWizard({
         if (version !== lookupVersion.current) return;
         setLookupState("error");
         setLookupError(
-          error instanceof Error ? error.message : t("intakeCustomerLookupError"),
+          error instanceof Error
+            ? error.message
+            : t("intakeCustomerLookupError"),
         );
       }
     }, 450);
@@ -511,8 +510,9 @@ export function RepairIntakeWizard({
       if (!result.ok) {
         setSubmitError(result.error);
         setFieldErrors(
-          Object.entries(result.fieldErrors ?? {}).flatMap(([field, messages]) =>
-            messages.map((message) => `${field}: ${message}`),
+          Object.entries(result.fieldErrors ?? {}).flatMap(
+            ([field, messages]) =>
+              messages.map((message) => `${field}: ${message}`),
           ),
         );
         return;
@@ -536,7 +536,7 @@ export function RepairIntakeWizard({
     lookupVersion.current += 1;
     setForm({
       ...emptyForm(),
-      categoryId: hasSingleCategory ? repairCategories[0]?.id ?? "" : "",
+      categoryId: hasSingleCategory ? (repairCategories[0]?.id ?? "") : "",
     });
     setStep(0);
     setValidationMessage(null);
@@ -625,7 +625,9 @@ export function RepairIntakeWizard({
           {step === 0 && (
             <div className="space-y-5">
               <div>
-                <h2 className="text-lg font-bold">{t("intakeLookupCustomer")}</h2>
+                <h2 className="text-lg font-bold">
+                  {t("intakeLookupCustomer")}
+                </h2>
                 <p className="mt-1 text-base text-muted-foreground">
                   {t("intakePhoneLookupHint")}
                 </p>
@@ -680,7 +682,10 @@ export function RepairIntakeWizard({
                 </div>
               )}
               {lookupState === "not-found" && (
-                <p role="status" className="border border-border bg-muted p-3 text-base">
+                <p
+                  role="status"
+                  className="border border-border bg-muted p-3 text-base"
+                >
                   {t("intakeCustomerNotFound")}
                 </p>
               )}
@@ -690,7 +695,10 @@ export function RepairIntakeWizard({
                 </p>
               )}
               {lookupState === "error" && (
-                <p role="alert" className="border border-destructive/40 bg-destructive/5 p-3 text-base text-destructive">
+                <p
+                  role="alert"
+                  className="border border-destructive/40 bg-destructive/5 p-3 text-base text-destructive"
+                >
                   {t("intakeCustomerLookupError")} {lookupError}
                 </p>
               )}
@@ -702,7 +710,9 @@ export function RepairIntakeWizard({
                 ) : (
                   <>
                     <div>
-                      <h2 className="text-lg font-bold">{t("intakeSelectCategory")}</h2>
+                      <h2 className="text-lg font-bold">
+                        {t("intakeSelectCategory")}
+                      </h2>
                       <p className="mt-1 text-base text-muted-foreground">
                         {t("intakeSelectCategoryDescription")}
                       </p>
@@ -768,24 +778,28 @@ export function RepairIntakeWizard({
                   <ChoiceCard
                     key={brand.id}
                     selected={form.brandId === brand.id}
-                    onClick={() =>
-                      {
-                        setHasRecentDevice(false);
-                        setForm((current) => ({
-                          ...current,
-                          brandId: brand.id,
-                          modelId: "",
-                        }));
-                      }
-                    }
+                    onClick={() => {
+                      setHasRecentDevice(false);
+                      setForm((current) => ({
+                        ...current,
+                        brandId: brand.id,
+                        modelId: "",
+                      }));
+                    }}
                     className="min-h-24"
                   >
                     <ImageTile
                       src={brand.logoKey ? imageUrls[brand.logoKey] : undefined}
                       label={brand.name}
-                      fallback={<span className="text-lg font-black">{brand.name.slice(0, 1)}</span>}
+                      fallback={
+                        <span className="text-lg font-black">
+                          {brand.name.slice(0, 1)}
+                        </span>
+                      }
                     />
-                    <span className="min-w-0 flex-1 font-bold">{brand.name}</span>
+                    <span className="min-w-0 flex-1 font-bold">
+                      {brand.name}
+                    </span>
                     {form.brandId === brand.id && (
                       <Check className="size-5 shrink-0 text-primary" />
                     )}
@@ -846,7 +860,9 @@ export function RepairIntakeWizard({
           {step === issueStep && (
             <div className="space-y-5">
               <div>
-                <h2 className="text-lg font-bold">{t("intakeReportedIssue")}</h2>
+                <h2 className="text-lg font-bold">
+                  {t("intakeReportedIssue")}
+                </h2>
                 <p className="mt-1 text-base text-muted-foreground">
                   {t("intakeReportedIssueDescription")}
                 </p>
@@ -856,7 +872,10 @@ export function RepairIntakeWizard({
                 {selectedBrand?.name} {selectedModel?.name}
               </div>
               <div className="space-y-2">
-                <h3 id="issue-options-label" className="text-base font-semibold">
+                <h3
+                  id="issue-options-label"
+                  className="text-base font-semibold"
+                >
                   {t("intakeIssueOptionsLabel")}
                 </h3>
                 {categoryIssueOptions.length === 0 ? (
@@ -887,10 +906,7 @@ export function RepairIntakeWizard({
                                 ? form.selectedIssueOptionIds.filter(
                                     (id) => id !== option.id,
                                   )
-                                : [
-                                    ...form.selectedIssueOptionIds,
-                                    option.id,
-                                  ],
+                                : [...form.selectedIssueOptionIds, option.id],
                             )
                           }
                           className="min-h-16"
@@ -907,10 +923,7 @@ export function RepairIntakeWizard({
                   </div>
                 )}
               </div>
-              <Field
-                label={t("intakeIssueDetails")}
-                htmlFor="reported-issue"
-              >
+              <Field label={t("intakeIssueDetails")} htmlFor="reported-issue">
                 <textarea
                   id="reported-issue"
                   value={form.reportedIssue}
@@ -924,7 +937,10 @@ export function RepairIntakeWizard({
                 />
               </Field>
               <div className="grid gap-4 sm:grid-cols-2">
-                <Field label={t("intakeEstimatedPrice")} htmlFor="estimated-price">
+                <Field
+                  label={t("intakeEstimatedPrice")}
+                  htmlFor="estimated-price"
+                >
                   <input
                     id="estimated-price"
                     type="number"
@@ -974,7 +990,9 @@ export function RepairIntakeWizard({
           {step === customerStep && (
             <div className="space-y-5">
               <div>
-                <h2 className="text-lg font-bold">{t("intakeCustomerDetails")}</h2>
+                <h2 className="text-lg font-bold">
+                  {t("intakeCustomerDetails")}
+                </h2>
                 <p className="mt-1 text-base text-muted-foreground">
                   {form.customerPhone}
                 </p>
@@ -1051,10 +1069,7 @@ export function RepairIntakeWizard({
                             role="radio"
                             aria-checked={selected}
                             onClick={() =>
-                              updateForm(
-                                "assignedTechnicianId",
-                                technician.id,
-                              )
+                              updateForm("assignedTechnicianId", technician.id)
                             }
                             className={`flex min-h-16 items-center justify-between border px-4 py-3 text-left text-base transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
                               selected
@@ -1171,7 +1186,9 @@ export function RepairIntakeWizard({
                   role="alert"
                   className="border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive"
                 >
-                  <p>{t("intakeSubmitError")} {submitError}</p>
+                  <p>
+                    {t("intakeSubmitError")} {submitError}
+                  </p>
                   {fieldErrors.length > 0 && (
                     <ul className="mt-2 list-inside list-disc">
                       {fieldErrors.map((error) => (
@@ -1195,18 +1212,23 @@ export function RepairIntakeWizard({
         </section>
 
         <aside className="space-y-3 border border-border bg-card p-5 xl:fixed xl:top-20 xl:right-6 xl:z-20 xl:w-80 xl:max-h-[calc(100vh-168px)] xl:overflow-y-auto xl:overscroll-contain">
-          <h2 className="font-bold tracking-wide uppercase">{t("intakeReview")}</h2>
+          <h2 className="font-bold tracking-wide uppercase">
+            {t("intakeReview")}
+          </h2>
           <SummaryLine
             label={t("intakeDevice")}
             value={
               selectedModel
                 ? `${selectedBrand?.name} ${selectedModel.name}`
-                : selectedCategory?.name ?? "—"
+                : (selectedCategory?.name ?? "—")
             }
           />
           <SummaryLine
             label={t("intakeIssue")}
-            value={`${issueSummary.slice(0, 70)}${issueSummary.length > 70 ? "…" : ""}` || "—"}
+            value={
+              `${issueSummary.slice(0, 70)}${issueSummary.length > 70 ? "…" : ""}` ||
+              "—"
+            }
           />
           <SummaryLine
             label={t("intakeTechnicianLabel")}
@@ -1233,10 +1255,7 @@ export function RepairIntakeWizard({
         <div className="space-y-5 p-5 sm:p-7">
           <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div>
-              <h2
-                id="intake-terms-dialog-title"
-                className="text-xl font-bold"
-              >
+              <h2 id="intake-terms-dialog-title" className="text-xl font-bold">
                 {t("intakeTermsTitle")}
               </h2>
               <p className="mt-1 text-sm text-muted-foreground">
@@ -1303,9 +1322,7 @@ export function RepairIntakeWizard({
             <input
               type="checkbox"
               checked={termsConsentChecked}
-              onChange={(event) =>
-                setTermsConsentChecked(event.target.checked)
-              }
+              onChange={(event) => setTermsConsentChecked(event.target.checked)}
               className="mt-0.5 size-5 shrink-0 accent-primary"
             />
             <span>{t("intakeTermsAgree")}</span>
@@ -1313,10 +1330,7 @@ export function RepairIntakeWizard({
 
           <footer className="flex justify-end">
             {termsAccepted ? (
-              <Button
-                type="button"
-                onClick={() => setTermsDialogOpen(false)}
-              >
+              <Button type="button" onClick={() => setTermsDialogOpen(false)}>
                 {t("intakeTermsDone")}
               </Button>
             ) : (
@@ -1336,14 +1350,12 @@ export function RepairIntakeWizard({
         </div>
       </dialog>
 
-      <footer className="fixed inset-x-0 bottom-0 z-30 flex flex-col-reverse gap-3 border-t border-border bg-background px-4 py-3 shadow-lg sm:flex-row sm:items-center sm:justify-between sm:px-6 xl:left-[var(--counter-sidebar-width)] xl:pr-5">
+      <footer className="fixed inset-x-0 bottom-0 z-30 flex flex-col-reverse gap-3 border-t border-border bg-background px-4 py-3 shadow-lg sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:left-[var(--counter-sidebar-width)] xl:pr-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
           <Button
             type="button"
             variant="outline"
-            onClick={() =>
-              setStep((current) => Math.max(current - 1, 0))
-            }
+            onClick={() => setStep((current) => Math.max(current - 1, 0))}
             disabled={step === 0 || isSubmitting}
           >
             <ArrowLeft aria-hidden="true" />
@@ -1592,10 +1604,7 @@ function ReceiptContents({
           value={selectedIssues.join(", ")}
         />
         {reportedIssue && (
-          <ReceiptLine
-            label={t("trackerIssueDetails")}
-            value={reportedIssue}
-          />
+          <ReceiptLine label={t("trackerIssueDetails")} value={reportedIssue} />
         )}
         <ReceiptLine
           label={t("intakeEstimate")}
@@ -1617,9 +1626,12 @@ function ReceiptContents({
         />
         <ReceiptLine
           label={language === "ms" ? "Tarikh" : "Date"}
-          value={createdAt.toLocaleString(language === "ms" ? "ms-MY" : "en-MY", {
-            timeZone: "Asia/Kuala_Lumpur",
-          })}
+          value={createdAt.toLocaleString(
+            language === "ms" ? "ms-MY" : "en-MY",
+            {
+              timeZone: "Asia/Kuala_Lumpur",
+            },
+          )}
         />
       </div>
       <div className="border-t border-dashed border-black pt-3 text-center">
