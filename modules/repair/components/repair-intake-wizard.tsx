@@ -270,7 +270,6 @@ export function RepairIntakeWizard({
   const [termsConsentChecked, setTermsConsentChecked] = useState(false);
   const [termsReadToEnd, setTermsReadToEnd] = useState(false);
   const [termsDialogOpen, setTermsDialogOpen] = useState(false);
-  const [termsLightTheme, setTermsLightTheme] = useState(false);
   const [createdTicket, setCreatedTicket] = useState<RepairTicket | null>(null);
   const [trackerUrl, setTrackerUrl] = useState("");
   const lookupVersion = useRef(0);
@@ -1252,7 +1251,7 @@ export function RepairIntakeWizard({
         className="intake-terms-dialog fixed inset-0 m-auto max-h-[95dvh] w-[min(56rem,calc(100vw-2rem))] max-w-none overflow-y-auto border border-border bg-background p-0 text-foreground shadow-2xl"
       >
         <div className="space-y-5 p-5 sm:p-7">
-          <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <header>
             <div>
               <h2 id="intake-terms-dialog-title" className="text-xl font-bold">
                 {t("intakeTermsTitle")}
@@ -1261,17 +1260,6 @@ export function RepairIntakeWizard({
                 {t("intakeTermsDescription")}
               </p>
             </div>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              aria-pressed={termsLightTheme}
-              onClick={() => setTermsLightTheme((current) => !current)}
-            >
-              {termsLightTheme
-                ? t("intakeTermsUseAppTheme")
-                : t("intakeTermsUseLightTheme")}
-            </Button>
           </header>
 
           <div
@@ -1286,11 +1274,7 @@ export function RepairIntakeWizard({
                 setTermsReadToEnd(true);
               }
             }}
-            className={`max-h-[42dvh] overflow-y-auto whitespace-pre-wrap border p-5 text-base leading-relaxed outline-none focus-visible:ring-2 focus-visible:ring-ring/40 sm:text-lg ${
-              termsLightTheme
-                ? "border-zinc-300 bg-white text-zinc-950"
-                : "border-border bg-muted/40 text-foreground"
-            }`}
+            className="max-h-[42dvh] overflow-y-auto whitespace-pre-wrap border border-zinc-300 bg-white p-5 text-base leading-relaxed text-zinc-950 outline-none focus-visible:ring-2 focus-visible:ring-ring/40 sm:text-lg"
           >
             {settings?.tncContent || t("intakeTermsNotConfigured")}
           </div>

@@ -10,6 +10,7 @@ import { auth } from "@/lib/auth";
 import {
   clearActiveStaffCookie,
   clearAllCounterCookies,
+  clearTerminalCookie,
   createTerminalToken,
   getActiveTerminal,
   setActiveStaffCookie,
@@ -166,6 +167,33 @@ export async function clearCounterCookiesAction(): Promise<AuthActionResult> {
         error instanceof Error
           ? error.message
           : "Failed to clear counter session",
+    };
+  }
+}
+
+export async function endTerminalSessionAction(): Promise<AuthActionResult> {
+  try {
+    const ctx = await requireRole(["OWNER", "OUTLET_MANAGER"]);
+    if (ctx.mode !== "TERMINAL") {
+      return {
+        ok: false,
+        error: "This action is only available on an activated store terminal",
+        code: "FORBIDDEN",
+      };
+    }
+
+    await clearTerminalCookie();
+    await clearAllCounterCookies();
+    revalidatePath("/", "layout");
+    return { ok: true, data: undefined };
+  } catch (error) {
+    if (error instanceof AuthGuardError) {
+      return { ok: false, error: error.message, code: error.code };
+    }
+    return {
+      ok: false,
+      error:
+        error instanceof Error ? error.message : "Failed to end terminal session",
     };
   }
 }

@@ -20,6 +20,7 @@ import {
 import type { User } from "@/db/schema";
 import {
   clearCounterCookiesAction,
+  endTerminalSessionAction,
   selectActiveOutletAction,
   switchCounterUserAction,
   verifyCounterUnlockPinAction,
@@ -353,7 +354,10 @@ export function CounterShell({
       if (error)
         throw new Error(error.message ?? "Failed to end terminal session");
 
-      const clearResult = await clearCounterCookiesAction();
+      const clearResult =
+        mode === "TERMINAL"
+          ? await endTerminalSessionAction()
+          : await clearCounterCookiesAction();
       if (!clearResult.ok) throw new Error(clearResult.error);
 
       router.replace("/login");
@@ -831,15 +835,17 @@ export function CounterShell({
                     <DropdownMenuSeparator />
                   </>
                 )}
-                <DropdownMenuItem
-                  disabled={isSessionActionPending}
-                  onClick={() => void handleEndSession()}
-                  variant="destructive"
-                  className="font-medium uppercase"
-                >
-                  <LogOut />
-                  {t("endSession")}
-                </DropdownMenuItem>
+                {(staff.role === "OWNER" || staff.role === "OUTLET_MANAGER") && (
+                  <DropdownMenuItem
+                    disabled={isSessionActionPending}
+                    onClick={() => void handleEndSession()}
+                    variant="destructive"
+                    className="font-medium uppercase"
+                  >
+                    <LogOut />
+                    {t("endSession")}
+                  </DropdownMenuItem>
+                )}
               </DropdownMenuContent>
             </DropdownMenu>
 
