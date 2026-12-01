@@ -524,36 +524,20 @@ async function seed() {
       }
     }
 
-    // 5. Starter issue options for repair categories
-    for (const cat of STARTER_TAXONOMY.filter((entry) =>
-      entry.scopes.includes("REPAIR"),
-    )) {
-      const [category] = await tx
-        .select({ id: categories.id })
-        .from(categories)
-        .where(eq(categories.slug, cat.slug))
-        .limit(1);
+    // 5. Global starter repair issue options
+    const [existingIssueOption] = await tx
+      .select({ id: repairIssueOptions.id })
+      .from(repairIssueOptions)
+      .limit(1);
 
-      if (!category) {
-        throw new Error(`Unable to find repair category "${cat.name}".`);
-      }
-
-      const [existingOption] = await tx
-        .select({ id: repairIssueOptions.id })
-        .from(repairIssueOptions)
-        .where(eq(repairIssueOptions.categoryId, category.id))
-        .limit(1);
-
-      if (!existingOption) {
-        await tx.insert(repairIssueOptions).values(
-          STARTER_REPAIR_ISSUES.map((label, sortOrder) => ({
-            categoryId: category.id,
-            label,
-            sortOrder,
-            status: "ACTIVE" as const,
-          })),
-        );
-      }
+    if (!existingIssueOption) {
+      await tx.insert(repairIssueOptions).values(
+        STARTER_REPAIR_ISSUES.map((label, sortOrder) => ({
+          label,
+          sortOrder,
+          status: "ACTIVE" as const,
+        })),
+      );
     }
 
     // 6. Returning-customer intake example

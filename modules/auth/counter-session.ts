@@ -147,7 +147,6 @@ export async function getActiveTerminal() {
   });
 
   if (!terminal || terminal.outlet.status !== "ACTIVE") {
-    cookieStore.delete(TERMINAL_COOKIE);
     return null;
   }
 

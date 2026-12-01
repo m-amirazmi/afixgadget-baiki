@@ -1,5 +1,5 @@
 import type { Brand, Category, Model } from "@/db/schema";
-import { requireCounterSession } from "@/modules/auth/guards";
+import { requireCounterPageRole } from "@/modules/auth/management-page-guards";
 import { getShopSettingsAction } from "@/modules/shop/actions";
 import { getTaxonomyTreeAction } from "@/modules/taxonomy/actions";
 import { listOutletTechniciansAction } from "@/modules/users/actions";
@@ -19,7 +19,12 @@ export default async function RepairIntakePage() {
     techniciansResult,
     issueOptionsResult,
   ] = await Promise.all([
-    requireCounterSession(),
+    requireCounterPageRole([
+      "OWNER",
+      "OUTLET_MANAGER",
+      "TECHNICIAN",
+      "FRONTDESK",
+    ]),
     getTaxonomyTreeAction("REPAIR"),
     getShopSettingsAction(),
     listOutletTechniciansAction(),

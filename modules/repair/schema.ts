@@ -160,7 +160,6 @@ export const removeRepairTicketItemSchema = z.object({
 
 export const saveRepairIssueOptionSchema = z.object({
   id: z.uuid().optional(),
-  categoryId: z.uuid("Valid device category is required"),
   label: z.string().trim().min(1, "Issue label is required").max(100),
   sortOrder: z.coerce.number().int().min(0).default(0),
   status: repairIssueOptionStatusSchema.default("ACTIVE"),

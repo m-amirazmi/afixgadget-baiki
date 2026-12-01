@@ -1,10 +1,5 @@
-import { WorkInProgressPage } from "@/modules/shared/work-in-progress-page";
+import { redirect } from "next/navigation";
 
 export default function StaffManagementPage() {
-  return (
-    <WorkInProgressPage
-      title="staffPins"
-      allowedRoles={["OWNER", "OUTLET_MANAGER"]}
-    />
-  );
+  redirect("/manage/staffs");
 }

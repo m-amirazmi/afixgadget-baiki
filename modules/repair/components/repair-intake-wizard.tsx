@@ -204,7 +204,7 @@ export function RepairIntakeWizard({
 }: {
   taxonomy: RepairCategory[];
   imageUrls: Record<string, string>;
-  issueOptions: (RepairIssueOption & { categoryName: string })[];
+  issueOptions: RepairIssueOption[];
   settings: {
     shopName: string;
     receiptHeader: string | null;
@@ -288,11 +288,10 @@ export function RepairIntakeWizard({
   const selectedModel = selectedBrand?.models.find(
     (model) => model.id === form.modelId,
   );
-  const categoryIssueOptions = issueOptions.filter(
-    (option) =>
-      option.categoryId === form.categoryId && option.status === "ACTIVE",
+  const activeIssueOptions = issueOptions.filter(
+    (option) => option.status === "ACTIVE",
   );
-  const selectedIssueOptions = categoryIssueOptions.filter((option) =>
+  const selectedIssueOptions = activeIssueOptions.filter((option) =>
     form.selectedIssueOptionIds.includes(option.id),
   );
   const issueSummary = [
@@ -733,7 +732,6 @@ export function RepairIntakeWizard({
                                 categoryId: category.id,
                                 brandId: "",
                                 modelId: "",
-                                selectedIssueOptionIds: [],
                               }));
                               setHasRecentDevice(false);
                               setValidationMessage(null);
@@ -876,7 +874,7 @@ export function RepairIntakeWizard({
                 >
                   {t("intakeIssueOptionsLabel")}
                 </h3>
-                {categoryIssueOptions.length === 0 ? (
+                {activeIssueOptions.length === 0 ? (
                   <p
                     role="alert"
                     className="border border-amber-500/40 bg-amber-500/5 p-3 text-base"
@@ -889,7 +887,7 @@ export function RepairIntakeWizard({
                     aria-labelledby="issue-options-label"
                     className="grid gap-3 sm:grid-cols-2"
                   >
-                    {categoryIssueOptions.map((option) => {
+                    {activeIssueOptions.map((option) => {
                       const selected = form.selectedIssueOptionIds.includes(
                         option.id,
                       );

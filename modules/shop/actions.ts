@@ -51,7 +51,7 @@ export async function updateShopSettingsAction(
       };
 
     const updated = await updateShopSettings(parsed.data);
-    revalidatePath("/settings");
+    revalidatePath("/manage/shop");
     return { ok: true, data: updated };
   } catch (err) {
     return {
@@ -66,7 +66,7 @@ export async function listOutletsAction(
   activeOnly = false,
 ): Promise<ActionResult<Outlet[]>> {
   try {
-    await requireCounterSession();
+    await requireRole(["OWNER"]);
     const data = await listOutlets({ activeOnly });
     return { ok: true, data };
   } catch (err) {
@@ -92,7 +92,7 @@ export async function createOutletAction(
     }
 
     const created = await createOutlet(parsed.data);
-    revalidatePath("/settings");
+    revalidatePath("/manage/outlets");
     return { ok: true, data: created };
   } catch (err) {
     return {
@@ -117,7 +117,7 @@ export async function updateOutletAction(
     }
 
     const updated = await updateOutlet(parsed.data);
-    revalidatePath("/settings");
+    revalidatePath("/manage/outlets");
     return { ok: true, data: updated };
   } catch (err) {
     return {

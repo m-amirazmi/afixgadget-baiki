@@ -96,7 +96,7 @@ export async function saveRepairIssueOptionAction(
     }
 
     const saved = await saveRepairIssueOption(parsed.data);
-    revalidatePath("/settings");
+    revalidatePath("/manage/issues");
     revalidatePath("/intake");
     return { ok: true, data: saved };
   } catch (err) {
@@ -127,7 +127,7 @@ export async function updateRepairIssueOptionStatusAction(
     }
 
     const updated = await updateRepairIssueOptionStatus(parsed.data);
-    revalidatePath("/settings");
+    revalidatePath("/manage/issues");
     revalidatePath("/intake");
     return { ok: true, data: updated };
   } catch (err) {

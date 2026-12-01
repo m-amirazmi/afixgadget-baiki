@@ -498,7 +498,7 @@ export async function revokeTerminalAction(
       .update(terminals)
       .set({ status: "REVOKED" })
       .where(eq(terminals.id, terminalId));
-    revalidatePath("/settings");
+    revalidatePath("/manage/terminals");
     revalidatePath("/", "layout");
     return { ok: true, data: undefined };
   } catch (error) {
@@ -516,7 +516,7 @@ export async function revokeTerminalAction(
 export async function bindCurrentBrowserTerminalAction(input: {
   terminalName: string;
   outletId: string;
-}): Promise<AuthActionResult> {
+}): Promise<AuthActionResult<{ terminalId: string }>> {
   try {
     const session = await auth.api.getSession({ headers: await headers() });
     if (!session) {
@@ -549,18 +549,21 @@ export async function bindCurrentBrowserTerminalAction(input: {
       return { ok: false, error: "Selected branch is invalid or inactive", code: "OUTLET_NOT_SELECTED" };
     }
     const { token, tokenHash } = createTerminalToken();
-    await db.insert(terminals).values({
-      outletId: outlet.id,
-      name: input.terminalName.trim() || "Counter Terminal",
-      tokenHash,
-      status: "ACTIVE",
-      activatedById: user.id,
-      lastSeenAt: new Date(),
-    });
+    const [terminal] = await db
+      .insert(terminals)
+      .values({
+        outletId: outlet.id,
+        name: input.terminalName.trim() || "Counter Terminal",
+        tokenHash,
+        status: "ACTIVE",
+        activatedById: user.id,
+        lastSeenAt: new Date(),
+      })
+      .returning({ id: terminals.id });
     await setTerminalCookie(token);
     await setActiveStaffCookie(user.id);
     revalidatePath("/", "layout");
-    redirect("/pos");
+    return { ok: true, data: { terminalId: terminal.id } };
   } catch (error) {
     rethrowNextRedirect(error);
     return {

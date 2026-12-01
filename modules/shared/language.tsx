@@ -20,9 +20,13 @@ const translations = {
     stockCatalog: "Stock & Catalog",
     staffPins: "Staff & PINs",
     shopSettings: "Shop Settings",
-    repairIssueSettingsTitle: "Repair issue presets",
+    terminals: "Terminals",
+    repairIssues: "Repair Issues",
+    outlets: "Outlets",
+    shopProfile: "Shop Profile",
+    repairIssueSettingsTitle: "Repair issues",
     repairIssueSettingsDescription:
-      "Manage the selectable repair issues available during intake for each device category.",
+      "Manage the global repair issue choices available during intake.",
     repairIssueCategory: "Repair device category",
     repairIssueOptionLabel: "Issue option",
     repairIssueSortOrder: "Display order",
@@ -134,7 +138,7 @@ const translations = {
       "Select one or more issue types, then add any details the customer provides.",
     intakeIssueOptionsLabel: "Select issue types",
     intakeIssueNoOptions:
-      "No issue options are configured for this category. Ask the owner to add them in Settings.",
+      "No repair issue options are configured. Ask the owner to add them in Management.",
     intakeIssueDetails: "Additional details (optional)",
     intakeIssueDetailsPlaceholder:
       "Describe what the customer says is wrong...",
@@ -256,9 +260,13 @@ const translations = {
     stockCatalog: "Stok & Katalog",
     staffPins: "Staf & PIN",
     shopSettings: "Tetapan Kedai",
-    repairIssueSettingsTitle: "Pilihan masalah pembaikan",
+    terminals: "Terminal",
+    repairIssues: "Masalah Pembaikan",
+    outlets: "Cawangan",
+    shopProfile: "Profil Kedai",
+    repairIssueSettingsTitle: "Masalah pembaikan",
     repairIssueSettingsDescription:
-      "Urus jenis masalah pembaikan yang boleh dipilih semasa penerimaan mengikut kategori peranti.",
+      "Urus pilihan masalah pembaikan umum yang tersedia semasa penerimaan.",
     repairIssueCategory: "Kategori peranti pembaikan",
     repairIssueOptionLabel: "Pilihan masalah",
     repairIssueSortOrder: "Susunan paparan",
@@ -371,7 +379,7 @@ const translations = {
       "Pilih satu atau lebih jenis masalah, kemudian tambah maklumat yang diberikan pelanggan.",
     intakeIssueOptionsLabel: "Pilih jenis masalah",
     intakeIssueNoOptions:
-      "Tiada pilihan masalah dikonfigurasikan untuk kategori ini. Minta pemilik menambahkannya dalam Tetapan.",
+      "Tiada pilihan masalah pembaikan. Minta pemilik menambahkannya dalam Pengurusan.",
     intakeIssueDetails: "Maklumat tambahan (pilihan)",
     intakeIssueDetailsPlaceholder:
       "Terangkan masalah yang pelanggan nyatakan...",

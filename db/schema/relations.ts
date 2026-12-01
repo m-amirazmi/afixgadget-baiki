@@ -224,11 +224,7 @@ export const repairTicketsRelations = relations(
 
 export const repairIssueOptionsRelations = relations(
   repairIssueOptions,
-  ({ one, many }) => ({
-    category: one(categories, {
-      fields: [repairIssueOptions.categoryId],
-      references: [categories.id],
-    }),
+  ({ many }) => ({
     tickets: many(repairTicketIssues),
   }),
 );

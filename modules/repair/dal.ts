@@ -7,7 +7,6 @@ import {
   brands,
   catalogItems,
   categories,
-  categoryScopes,
   customers,
   models,
   outlets,
@@ -67,9 +66,7 @@ export type RepairTicketDetailDTO = RepairTicketSummaryDTO & {
   })[];
 };
 
-export type RepairIssueOptionSettingsDTO = RepairIssueOption & {
-  categoryName: string;
-};
+export type RepairIssueOptionSettingsDTO = RepairIssueOption;
 
 function toCents(amount: string | number): number {
   const num = typeof amount === "number" ? amount : Number(amount);
@@ -152,96 +149,51 @@ export async function findCustomerIntakeDetailsByPhone(
 }
 
 export async function listRepairIssueOptions(
-  options?: { categoryId?: string; includeInactive?: boolean },
+  options?: { includeInactive?: boolean },
   executor: DbExecutor = db,
 ): Promise<RepairIssueOptionSettingsDTO[]> {
-  const filters = [
-    eq(categoryScopes.scope, "REPAIR"),
-    eq(categories.status, "ACTIVE"),
-  ];
-  if (!options?.includeInactive) {
-    filters.push(eq(repairIssueOptions.status, "ACTIVE"));
-  }
-  if (options?.categoryId) {
-    filters.push(eq(repairIssueOptions.categoryId, options.categoryId));
-  }
-
-  const rows = await executor
-    .select({
-      issue: repairIssueOptions,
-      categoryName: categories.name,
-    })
+  return executor
+    .select()
     .from(repairIssueOptions)
-    .innerJoin(categories, eq(repairIssueOptions.categoryId, categories.id))
-    .innerJoin(
-      categoryScopes,
-      eq(repairIssueOptions.categoryId, categoryScopes.categoryId),
+    .where(
+      options?.includeInactive
+        ? undefined
+        : eq(repairIssueOptions.status, "ACTIVE"),
     )
-    .where(and(...filters))
     .orderBy(
-      asc(categories.sortOrder),
       asc(repairIssueOptions.sortOrder),
       asc(repairIssueOptions.label),
     );
-
-  return rows.map(({ issue, categoryName }) => ({
-    ...issue,
-    categoryName,
-  }));
 }
 
 export async function saveRepairIssueOption(
   input: SaveRepairIssueOptionInput,
 ): Promise<RepairIssueOption> {
-  return db.transaction(async (tx) => {
-    const [category] = await tx
-      .select({ id: categories.id })
-      .from(categories)
-      .innerJoin(
-        categoryScopes,
-        eq(categories.id, categoryScopes.categoryId),
-      )
-      .where(
-        and(
-          eq(categories.id, input.categoryId),
-          eq(categories.status, "ACTIVE"),
-          eq(categoryScopes.scope, "REPAIR"),
-        ),
-      )
-      .limit(1);
-
-    if (!category) {
-      throw new Error("Select an active repair device category.");
-    }
-
-    if (input.id) {
-      const [updated] = await tx
-        .update(repairIssueOptions)
-        .set({
-          categoryId: input.categoryId,
-          label: input.label,
-          sortOrder: input.sortOrder,
-          status: input.status,
-        })
-        .where(eq(repairIssueOptions.id, input.id))
-        .returning();
-
-      if (!updated) throw new Error("Repair issue option not found.");
-      return updated;
-    }
-
-    const [created] = await tx
-      .insert(repairIssueOptions)
-      .values({
-        categoryId: input.categoryId,
+  if (input.id) {
+    const [updated] = await db
+      .update(repairIssueOptions)
+      .set({
         label: input.label,
         sortOrder: input.sortOrder,
         status: input.status,
       })
+      .where(eq(repairIssueOptions.id, input.id))
       .returning();
 
-    return created;
-  });
+    if (!updated) throw new Error("Repair issue option not found.");
+    return updated;
+  }
+
+  const [created] = await db
+    .insert(repairIssueOptions)
+    .values({
+      label: input.label,
+      sortOrder: input.sortOrder,
+      status: input.status,
+    })
+    .returning();
+
+  return created;
 }
 
 export async function updateRepairIssueOptionStatus(
@@ -298,9 +250,8 @@ export async function createRepairTicket(
     }
 
     const [device] = await tx
-      .select({ categoryId: brands.categoryId })
+      .select({ id: models.id })
       .from(models)
-      .innerJoin(brands, eq(models.brandId, brands.id))
       .where(eq(models.id, input.modelId))
       .limit(1);
 
@@ -317,7 +268,6 @@ export async function createRepairTicket(
       .where(
         and(
           inArray(repairIssueOptions.id, input.selectedIssueOptionIds),
-          eq(repairIssueOptions.categoryId, device.categoryId),
           eq(repairIssueOptions.status, "ACTIVE"),
         ),
       );

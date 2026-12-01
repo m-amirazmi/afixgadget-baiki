@@ -13,11 +13,7 @@ import {
 import { users } from "./auth";
 import { catalogItems, serializedUnits } from "./catalog";
 import { outlets } from "./shop";
-import {
-  categories,
-  models,
-  taxonomyStatusEnum,
-} from "./taxonomy";
+import { models, taxonomyStatusEnum } from "./taxonomy";
 
 export const repairStatusEnum = pgEnum("repair_status", [
   "INTAKE",
@@ -102,9 +98,6 @@ export const repairIssueOptions = pgTable(
   "repair_issue_options",
   {
     id: uuid("id").defaultRandom().primaryKey(),
-    categoryId: uuid("category_id")
-      .notNull()
-      .references(() => categories.id, { onDelete: "restrict" }),
     label: text("label").notNull(),
     sortOrder: integer("sort_order").default(0).notNull(),
     status: taxonomyStatusEnum("status").default("ACTIVE").notNull(),
@@ -117,14 +110,8 @@ export const repairIssueOptions = pgTable(
       .notNull(),
   },
   (table) => [
-    uniqueIndex("repair_issue_options_category_label_uidx").on(
-      table.categoryId,
-      table.label,
-    ),
-    index("repair_issue_options_category_status_idx").on(
-      table.categoryId,
-      table.status,
-    ),
+    uniqueIndex("repair_issue_options_label_uidx").on(table.label),
+    index("repair_issue_options_status_idx").on(table.status),
   ],
 );
 

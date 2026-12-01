@@ -29,7 +29,7 @@ export async function listStaffAction(options?: {
   activeOnly?: boolean;
 }): Promise<ActionResult<StaffMemberDTO[]>> {
   try {
-    await requireRole(["OWNER", "OUTLET_MANAGER"]);
+    await requireRole(["OWNER"]);
     const rows = await listStaff(options);
     return { ok: true, data: rows };
   } catch (err) {
@@ -79,7 +79,7 @@ export async function createStaffAction(
       status: parsed.data.status,
     });
 
-    revalidatePath("/users");
+    revalidatePath("/manage/staffs");
     return { ok: true, data: created };
   } catch (err) {
     return {
@@ -112,7 +112,7 @@ export async function updateStaffAction(
       status: parsed.data.status,
     });
 
-    revalidatePath("/users");
+    revalidatePath("/manage/staffs");
     return { ok: true, data: updated };
   } catch (err) {
     return {
@@ -138,7 +138,7 @@ export async function resetStaffPinAction(raw: unknown): Promise<ActionResult> {
     const pinHash = hashStaffPin(parsed.data.newPin);
     await updateStaffPinHash(parsed.data.userId, pinHash);
 
-    revalidatePath("/users");
+    revalidatePath("/manage/staffs");
     return { ok: true, data: undefined };
   } catch (err) {
     return {

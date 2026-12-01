@@ -40,7 +40,7 @@ export async function listCatalogWithStockAction(options?: {
   search?: string;
 }): Promise<ActionResult<CatalogItemWithStockDTO[]>> {
   try {
-    await requireCounterSession();
+    await requireRole(["OWNER", "OUTLET_MANAGER"]);
     const rows = await listCatalogWithCrossBranchStock(options);
     return { ok: true, data: rows };
   } catch (err) {
@@ -96,7 +96,7 @@ export async function stockInAction(
   raw: unknown,
 ): Promise<ActionResult<{ newQuantity: number }>> {
   try {
-    const session = await requireCounterSession();
+    const session = await requireRole(["OWNER", "OUTLET_MANAGER"]);
     const parsed = stockInSchema.safeParse(raw);
     if (!parsed.success)
       return {
@@ -175,7 +175,7 @@ export async function adjustStockAction(
 
 export async function transferStockAction(raw: unknown): Promise<ActionResult> {
   try {
-    const session = await requireCounterSession();
+    const session = await requireRole(["OWNER", "OUTLET_MANAGER"]);
     const parsed = transferStockSchema.safeParse(raw);
     if (!parsed.success)
       return {
@@ -204,7 +204,7 @@ export async function registerSerializedUnitAction(
   raw: unknown,
 ): Promise<ActionResult<SerializedUnit>> {
   try {
-    const session = await requireCounterSession();
+    const session = await requireRole(["OWNER", "OUTLET_MANAGER"]);
     const parsed = registerSerializedUnitSchema.safeParse(raw);
     if (!parsed.success)
       return {
@@ -256,7 +256,7 @@ export async function listStockMovementsAction(options?: {
   limit?: number;
 }): Promise<ActionResult<StockMovementDTO[]>> {
   try {
-    await requireCounterSession();
+    await requireRole(["OWNER", "OUTLET_MANAGER"]);
     const rows = await listStockMovements(options);
     return { ok: true, data: rows };
   } catch (err) {
