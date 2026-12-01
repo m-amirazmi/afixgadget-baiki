@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Outfit, Merriweather, Fira_Code } from "next/font/google";
 import { LanguageProvider } from "@/modules/shared/language";
 import "./globals.css";
@@ -26,6 +26,18 @@ const firaCode = Fira_Code({
 export const metadata: Metadata = {
   title: "Afix Gadget",
   description: "Repair intake, point of sale, and inventory management.",
+  applicationName: "AFIX GADGET Baiki POS",
+  appleWebApp: {
+    capable: true,
+    title: "Baiki POS",
+    statusBarStyle: "black-translucent",
+  },
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  themeColor: "#ffd100",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

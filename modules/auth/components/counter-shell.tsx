@@ -47,6 +47,7 @@ import {
   Wrench,
   X,
 } from "lucide-react";
+import Image from "next/image";
 import Link, { useLinkStatus } from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -576,9 +577,13 @@ export function CounterShell({
             className="flex items-center gap-2.5 overflow-hidden"
             onClick={() => setMobileOpen(false)}
           >
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center border border-primary bg-card text-xs font-black tracking-tighter text-primary">
-              AFX
-            </div>
+            <Image
+              src="/pwa-192x192.png"
+              alt=""
+              width={36}
+              height={36}
+              className="h-9 w-9 shrink-0 border border-primary object-contain"
+            />
             {(!collapsed || mobileOpen) && (
               <div className="truncate">
                 <div className="truncate text-base font-black tracking-tight uppercase">

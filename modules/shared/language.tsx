@@ -505,6 +505,7 @@ interface LanguageContextValue {
 const LanguageContext = createContext<LanguageContextValue | null>(null);
 const LANGUAGE_CHANGE_EVENT = "baiki-language-change";
 const THEME_CHANGE_EVENT = "baiki-theme-change";
+const DEFAULT_THEME = "dark";
 
 function readSavedLanguage(): AppLanguage | null {
   const savedLanguage = document.cookie
@@ -540,7 +541,7 @@ function getLanguageSnapshot(): AppLanguage {
 }
 
 function getThemeSnapshot(): boolean {
-  return readSavedTheme() !== "light";
+  return (readSavedTheme() ?? DEFAULT_THEME) === "dark";
 }
 
 function getServerLanguageSnapshot(): AppLanguage {
@@ -548,7 +549,7 @@ function getServerLanguageSnapshot(): AppLanguage {
 }
 
 function getServerThemeSnapshot(): boolean {
-  return true;
+  return DEFAULT_THEME === "dark";
 }
 
 export function LanguageProvider({ children }: { children: ReactNode }) {

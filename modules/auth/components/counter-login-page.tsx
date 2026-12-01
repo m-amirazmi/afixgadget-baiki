@@ -2,6 +2,7 @@
 
 import { CounterLoginPanel } from "@/modules/auth/components/counter-login-panel";
 import type { User } from "@/db/schema";
+import Image from "next/image";
 import { LanguageSwitcher } from "@/modules/shared/components/language-switcher";
 import { ThemeSwitcher } from "@/modules/shared/components/theme-switcher";
 import { useLanguage } from "@/modules/shared/language";
@@ -46,9 +47,13 @@ export function CounterLoginPage({
       <header className="relative z-10 border-b border-border bg-background/90 backdrop-blur-sm">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
           <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center border border-primary bg-card text-base font-black tracking-tighter text-primary">
-              AFX
-            </div>
+            <Image
+              src="/pwa-192x192.png"
+              alt=""
+              width={36}
+              height={36}
+              className="h-9 w-9 border border-primary object-contain"
+            />
             <div>
               <div className="text-base font-black tracking-tight uppercase">
                 AFIX <span className="text-primary">GADGET</span>
