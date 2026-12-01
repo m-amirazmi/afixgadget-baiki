@@ -110,6 +110,29 @@ export async function verifyStaffPin(
   return staff;
 }
 
+export async function verifyCounterUnlockPin(
+  pin: string,
+  staffId: string,
+  rateLimitKey: string,
+): Promise<void> {
+  const bucket = `unlock:${rateLimitKey}`;
+  assertNotRateLimited(bucket);
+
+  if (!validatePinFormat(pin)) recordFailedAttempt(bucket);
+
+  const staff = await db.query.users.findFirst({
+    where: and(
+      eq(users.id, staffId),
+      eq(users.pinHash, hashStaffPin(pin)),
+      eq(users.status, "ACTIVE"),
+    ),
+    columns: { id: true },
+  });
+
+  if (!staff) recordFailedAttempt(bucket);
+  attemptStore.delete(bucket);
+}
+
 export async function verifyManagerOverridePin(
   pin: string,
   rateLimitKey: string,

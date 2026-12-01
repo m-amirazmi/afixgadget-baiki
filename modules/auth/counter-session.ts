@@ -97,7 +97,7 @@ export async function switchStaffByPin(
   return { staff, outlet };
 }
 
-export async function lockCounterStaff(): Promise<void> {
+export async function clearActiveStaffCookie(): Promise<void> {
   const cookieStore = await cookies();
   cookieStore.delete(ACTIVE_STAFF_COOKIE);
 }

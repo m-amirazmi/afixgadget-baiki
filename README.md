@@ -2,7 +2,8 @@ This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-
 
 The project structure and feature-module conventions are documented in
 [`docs/architecture.md`](docs/architecture.md); repository-specific guidance
-for coding agents is in [`AGENTS.md`](AGENTS.md).
+for coding agents is in [`AGENTS.md`](AGENTS.md). UI corner and component style
+conventions are documented in [`docs/styling.md`](docs/styling.md).
 
 ## Database
 

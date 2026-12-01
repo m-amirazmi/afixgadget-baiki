@@ -64,4 +64,10 @@ Treat the live TypeScript codebase in `db/schema/*` and `modules/*` as the singl
 - **Unified POS Checkout (`/pos`):** Combines walk-in `RETAIL` items, global HID barcode scanner input (ignore rapid keystrokes when an `<input>`/`<textarea>` is focused), `IN_STOCK` IMEI selection (`listAvailableSerializedUnitsAction`), and `READY` repair ticket settlement (`listReadyRepairsForPosAction`) in one cart across `CASH`, `DUITNOW_QR`, `CARD`, and `TRANSFER`.
 - **80mm Thermal Receipts:** Use dedicated `@media print` stylesheets (`80mm` page width, zero margins, monochrome high-contrast layout, hiding counter chrome) for both repair intake tickets and POS sales receipts (`getSaleReceiptAction`).
 
+### 5. UI Styling
+
+Follow [`docs/styling.md`](docs/styling.md) for the shared square-corner rule.
+Use `rounded-none` for UI elements and do not introduce rounded corners without
+an explicit request.
+
 Before changing Next.js code, read the matching version-specific guide under `node_modules/next/dist/docs/`.

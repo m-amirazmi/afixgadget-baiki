@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Outfit, Merriweather, Fira_Code } from "next/font/google";
+import { LanguageProvider } from "@/modules/shared/language";
 import "./globals.css";
 
 const outfit = Outfit({
@@ -31,10 +32,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${outfit.variable} ${merriweather.variable} ${firaCode.variable}`}
+      className={`dark ${outfit.variable} ${merriweather.variable} ${firaCode.variable}`}
     >
-      <body className="min-h-full flex flex-col font-sans antialiased">
-        {children}
+      <body className="min-h-full flex flex-col font-sans text-base antialiased">
+        <LanguageProvider>{children}</LanguageProvider>
       </body>
     </html>
   );

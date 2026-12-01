@@ -12,6 +12,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import type { User } from "@/db/schema";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -22,12 +23,14 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { authClient } from "@/lib/auth-client";
+import { useLanguage } from "@/modules/shared/language";
 import {
   initEmailLoginTerminalAction,
   selectActiveOutletAction,
   switchStaffPinAction,
 } from "@/modules/auth/actions";
-import type { StaffRole } from "@/modules/auth/guards";
+
+type StaffRole = User["role"];
 
 interface OutletOption {
   id: string;
@@ -53,6 +56,7 @@ export function CounterLoginPanel({
   terminalUserRole,
 }: CounterLoginPanelProps) {
   const router = useRouter();
+  const { t } = useLanguage();
   const [mode, setMode] = React.useState<"PIN" | "EMAIL">(
     hasTerminalSession ? "PIN" : "EMAIL",
   );
@@ -97,9 +101,7 @@ export function CounterLoginPanel({
   const submitPin = React.useCallback(
     async (completedPin: string) => {
       if (!hasTerminalSession) {
-        setPinError(
-          "Terminal belum diaktifkan. Sila log masuk di tab Owner / Manager dahulu.",
-        );
+        setPinError(t("terminalNotActivated"));
         setPin("");
         return;
       }
@@ -111,10 +113,18 @@ export function CounterLoginPanel({
         const result = await switchStaffPinAction(completedPin);
 
         if (!result.ok) {
+          const errorMessage =
+            result.code === "INVALID_PIN"
+              ? t("invalidPin")
+              : result.code === "RATE_LIMITED"
+                ? t("pinRateLimited")
+                : result.code === "INVALID_FORMAT"
+                  ? t("invalidPinFormat")
+                  : result.error;
           const lockoutSuffix = result.retryAfterSeconds
-            ? ` (Cuba semula dalam ${result.retryAfterSeconds}s)`
+            ? ` (${t("tryAgainIn")} ${result.retryAfterSeconds}s)`
             : "";
-          setPinError(`${result.error}${lockoutSuffix}`);
+          setPinError(`${errorMessage}${lockoutSuffix}`);
           setPin("");
           setIsVerifyingPin(false);
           return;
@@ -123,12 +133,12 @@ export function CounterLoginPanel({
         router.push("/pos");
         router.refresh();
       } catch {
-        setPinError("Ralat pelayan semasa mengesahkan PIN.");
+        setPinError("Server error while verifying PIN.");
         setPin("");
         setIsVerifyingPin(false);
       }
     },
-    [hasTerminalSession, router],
+    [hasTerminalSession, router, t],
   );
 
   const handleDigitPress = React.useCallback(
@@ -199,7 +209,7 @@ export function CounterLoginPanel({
       });
 
       if (error) {
-        setEmailError(error.message ?? "Emel atau kata laluan tidak sah.");
+        setEmailError(error.message ?? "Invalid email or password.");
         setIsSigningInEmail(false);
         return;
       }
@@ -217,23 +227,23 @@ export function CounterLoginPanel({
       router.push("/pos");
       router.refresh();
     } catch {
-      setEmailError("Ralat sambungan semasa log masuk.");
+      setEmailError("Connection error while signing in.");
       setIsSigningInEmail(false);
     }
   }
 
   return (
-    <div className="w-full max-w-2xl border border-[#303036] bg-[#1a1a1d] shadow-2xl">
+    <div className="w-full max-w-2xl border border-border bg-card shadow-2xl">
       {/* 1. Active Branch Header Bar */}
-      <div className="border-b border-[#303036] bg-[#111114] px-5 py-3.5">
+      <div className="border-b border-border bg-background px-5 py-3.5">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-base">
-            <Building2 className="h-4 w-4 text-[#ffd100]" />
-            <span className="font-semibold tracking-wider text-[#a1a1aa] uppercase">
-              CAWANGAN:
+            <Building2 className="h-4 w-4 text-primary" />
+            <span className="font-semibold tracking-wider text-muted-foreground uppercase">
+              {t("branch")}:
             </span>
-            <span className="font-bold text-[#f5f5f5] uppercase">
-              {selectedOutlet ? selectedOutlet.name : "PILIH CAWANGAN"}
+            <span className="font-bold text-foreground uppercase">
+              {selectedOutlet ? selectedOutlet.name : t("chooseBranch")}
             </span>
           </div>
 
@@ -241,9 +251,9 @@ export function CounterLoginPanel({
             <button
               type="button"
               onClick={() => setShowOutletPicker((prev) => !prev)}
-              className="text-sm font-bold tracking-wider text-[#ffd100] uppercase hover:underline"
+              className="text-sm font-bold tracking-wider text-primary uppercase hover:underline"
             >
-              {showOutletPicker ? "TUTUP" : "TUKAR"}
+              {showOutletPicker ? t("close") : t("change")}
             </button>
           )}
         </div>
@@ -254,15 +264,15 @@ export function CounterLoginPanel({
               value={selectedOutletId}
               onValueChange={(val) => val && void handleOutletChange(val)}
             >
-              <SelectTrigger className="h-9 rounded-[4px] border-[#303036] bg-[#1a1a1d] text-base font-semibold text-[#f5f5f5] uppercase focus:ring-[#ffd100]">
-                <SelectValue placeholder="Pilih Cawangan..." />
+              <SelectTrigger className="h-9 rounded-[4px] border-border bg-card text-base font-semibold text-foreground uppercase focus:ring-primary">
+                <SelectValue placeholder={t("chooseBranch")} />
               </SelectTrigger>
-              <SelectContent className="rounded-[4px] border-[#303036] bg-[#1a1a1d] text-[#f5f5f5]">
+              <SelectContent className="rounded-[4px] border-border bg-popover text-popover-foreground">
                 {outlets.map((outlet) => (
                   <SelectItem
                     key={outlet.id}
                     value={outlet.id}
-                    className="text-base font-semibold uppercase focus:bg-[#ffd100] focus:text-[#111114]"
+                    className="text-base font-semibold uppercase focus:bg-accent focus:text-accent-foreground"
                   >
                     {outlet.name} {outlet.isHq ? "(HQ)" : ""}
                   </SelectItem>
@@ -276,8 +286,8 @@ export function CounterLoginPanel({
       {/* 2. Underline Tabs (Always Switchable) */}
       <div
         role="tablist"
-        aria-label="Kaedah Log Masuk"
-        className="grid grid-cols-2 border-b border-[#303036] bg-[#111114]/60"
+        aria-label={t("loginMethod")}
+        className="grid grid-cols-2 border-b border-border bg-background/60"
       >
         <button
           type="button"
@@ -289,12 +299,12 @@ export function CounterLoginPanel({
           }}
           className={`flex cursor-pointer items-center justify-center gap-2 border-b-2 py-3.5 text-base font-bold tracking-wider uppercase transition-colors ${
             mode === "PIN"
-              ? "border-[#ffd100] bg-[#1a1a1d] text-[#ffd100]"
-              : "border-transparent text-[#a1a1aa] hover:text-[#f5f5f5]"
+              ? "border-primary bg-card text-primary"
+              : "border-transparent text-muted-foreground hover:text-foreground"
           }`}
         >
           <KeyRound className="h-3.5 w-3.5" />
-          PIN STAF
+          {t("staffPin")}
         </button>
 
         <button
@@ -307,12 +317,12 @@ export function CounterLoginPanel({
           }}
           className={`flex cursor-pointer items-center justify-center gap-2 border-b-2 py-3.5 text-base font-bold tracking-wider uppercase transition-colors ${
             mode === "EMAIL"
-              ? "border-[#ffd100] bg-[#1a1a1d] text-[#ffd100]"
-              : "border-transparent text-[#a1a1aa] hover:text-[#f5f5f5]"
+              ? "border-primary bg-card text-primary"
+              : "border-transparent text-muted-foreground hover:text-foreground"
           }`}
         >
           <Mail className="h-3.5 w-3.5" />
-          OWNER / MANAGER
+          {t("ownerManager")}
         </button>
       </div>
 
@@ -320,13 +330,13 @@ export function CounterLoginPanel({
       {mode === "PIN" ? (
         <div className="space-y-5 p-6">
           <div className="space-y-1 text-center">
-            <div className="inline-flex items-center gap-1.5 text-sm font-bold tracking-[0.16em] text-[#ffd100] uppercase">
-              <Lock className="h-3.5 w-3.5" /> PIN KAUNTER STAF
+            <div className="inline-flex items-center gap-1.5 text-sm font-bold tracking-[0.16em] text-primary uppercase">
+              <Lock className="h-3.5 w-3.5" /> {t("pinTabLabel")}
             </div>
-            <p className="text-base text-[#a1a1aa]">
+            <p className="text-base text-muted-foreground">
               {hasTerminalSession
-                ? "Masukkan 4-digit PIN untuk buka sesi POS"
-                : "Sila aktifkan terminal di tab Owner / Manager dahulu"}
+                ? t("counterPinDescription")
+                : t("activateTerminalPrompt")}
             </p>
           </div>
 
@@ -340,12 +350,12 @@ export function CounterLoginPanel({
                   key={index}
                   className={`flex h-14 w-14 items-center justify-center rounded-[4px] border-2 font-mono text-2xl font-black transition-all ${
                     pinError
-                      ? "border-[#dc2626] bg-[#dc2626]/10 text-[#dc2626]"
+                      ? "border-destructive bg-destructive/10 text-destructive"
                       : filled
-                        ? "border-[#ffd100] bg-[#ffd100]/15 text-[#ffd100]"
+                        ? "border-primary bg-primary/15 text-primary"
                         : isCurrent
-                          ? "border-[#ffd100]/60 bg-[#111114] text-[#f5f5f5]"
-                          : "border-[#303036] bg-[#111114] text-[#68686d]"
+                          ? "border-primary/60 bg-background text-foreground"
+                          : "border-border bg-background text-muted-foreground"
                   }`}
                 >
                   {filled ? "●" : "—"}
@@ -357,12 +367,12 @@ export function CounterLoginPanel({
           {/* Feedback */}
           <div className="min-h-[20px] text-center">
             {isVerifyingPin ? (
-              <span className="inline-flex items-center gap-2 text-base font-bold tracking-wider text-[#ffd100] uppercase">
+              <span className="inline-flex items-center gap-2 text-base font-bold tracking-wider text-primary uppercase">
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                MENGESAHKAN PIN...
+                {t("verifyingPin")}
               </span>
             ) : pinError ? (
-              <p className="text-base font-semibold text-[#ef4444]">
+              <p className="text-base font-semibold text-destructive">
                 {pinError}
               </p>
             ) : null}
@@ -376,7 +386,7 @@ export function CounterLoginPanel({
                 type="button"
                 disabled={isVerifyingPin}
                 onClick={() => handleDigitPress(digit)}
-                className="h-14 rounded-[4px] border border-[#303036] bg-[#111114] font-mono text-xl font-extrabold text-[#f5f5f5] transition-all hover:border-[#ffd100] hover:bg-[#242428] active:scale-[0.98] active:bg-[#ffd100] active:text-[#111114] disabled:opacity-50"
+                className="h-14 rounded-[4px] border border-border bg-background font-mono text-xl font-extrabold text-foreground transition-all hover:border-primary hover:bg-muted active:scale-[0.98] active:bg-primary active:text-primary-foreground disabled:opacity-50"
               >
                 {digit}
               </button>
@@ -386,16 +396,16 @@ export function CounterLoginPanel({
               type="button"
               disabled={isVerifyingPin || pin.length === 0}
               onClick={handleClear}
-              className="h-14 rounded-[4px] border border-[#303036] bg-[#111114] text-base font-extrabold tracking-wider text-[#a1a1aa] uppercase transition-colors hover:border-[#dc2626] hover:text-[#ef4444] disabled:opacity-40"
+              className="h-14 rounded-[4px] border border-border bg-background text-base font-extrabold tracking-wider text-muted-foreground uppercase transition-colors hover:border-destructive hover:text-destructive disabled:opacity-40"
             >
-              CLEAR
+              {t("clear")}
             </button>
 
             <button
               type="button"
               disabled={isVerifyingPin}
               onClick={() => handleDigitPress("0")}
-              className="h-14 rounded-[4px] border border-[#303036] bg-[#111114] font-mono text-xl font-extrabold text-[#f5f5f5] transition-all hover:border-[#ffd100] hover:bg-[#242428] active:scale-[0.98] active:bg-[#ffd100] active:text-[#111114] disabled:opacity-50"
+              className="h-14 rounded-[4px] border border-border bg-background font-mono text-xl font-extrabold text-foreground transition-all hover:border-primary hover:bg-muted active:scale-[0.98] active:bg-primary active:text-primary-foreground disabled:opacity-50"
             >
               0
             </button>
@@ -404,8 +414,8 @@ export function CounterLoginPanel({
               type="button"
               disabled={isVerifyingPin || pin.length === 0}
               onClick={handleBackspace}
-              aria-label="Padam satu digit"
-              className="flex h-14 items-center justify-center rounded-[4px] border border-[#303036] bg-[#111114] text-[#a1a1aa] transition-colors hover:border-[#ffd100] hover:text-[#ffd100] disabled:opacity-40"
+              aria-label={t("deleteDigit")}
+              className="flex h-14 items-center justify-center rounded-[4px] border border-border bg-background text-muted-foreground transition-colors hover:border-primary hover:text-primary disabled:opacity-40"
             >
               <Delete className="h-5 w-5" />
             </button>
@@ -414,21 +424,20 @@ export function CounterLoginPanel({
       ) : (
         <form onSubmit={handleEmailSubmit} className="space-y-4 p-6">
           <div className="space-y-1">
-            <div className="inline-flex items-center gap-1.5 text-sm font-bold tracking-[0.16em] text-[#ffd100] uppercase">
-              <ShieldCheck className="h-3.5 w-3.5" /> LOG MASUK OWNER / MANAGER
+            <div className="inline-flex items-center gap-1.5 text-sm font-bold tracking-[0.16em] text-primary uppercase">
+              <ShieldCheck className="h-3.5 w-3.5" /> {t("emailLoginTitle")}
             </div>
-            <p className="text-base text-[#a1a1aa]">
-              Masukkan emel dan kata laluan pengurusan untuk mengaktifkan sesi
-              kaunter.
+            <p className="text-base text-muted-foreground">
+              {t("emailLoginDescription")}
             </p>
           </div>
 
           <div className="space-y-1.5">
             <Label
               htmlFor="staff-email"
-              className="text-sm font-bold tracking-wider text-[#a1a1aa] uppercase"
+              className="text-sm font-bold tracking-wider text-muted-foreground uppercase"
             >
-              ALAMAT EMEL
+              {t("emailAddress")}
             </Label>
             <Input
               id="staff-email"
@@ -438,16 +447,16 @@ export function CounterLoginPanel({
               placeholder="owner@afixgadget.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="h-10 rounded-[4px] border-[#303036] bg-[#111114] text-base text-[#f5f5f5] placeholder:text-[#68686d] focus-visible:border-[#ffd100] focus-visible:ring-[#ffd100]"
+              className="h-10 rounded-[4px] border-border bg-background text-base text-foreground placeholder:text-muted-foreground focus-visible:border-primary focus-visible:ring-primary"
             />
           </div>
 
           <div className="space-y-1.5">
             <Label
               htmlFor="staff-password"
-              className="text-sm font-bold tracking-wider text-[#a1a1aa] uppercase"
+              className="text-sm font-bold tracking-wider text-muted-foreground uppercase"
             >
-              KATA LALUAN
+              {t("password")}
             </Label>
             <Input
               id="staff-password"
@@ -457,12 +466,12 @@ export function CounterLoginPanel({
               placeholder="••••••••"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="h-10 rounded-[4px] border-[#303036] bg-[#111114] text-base text-[#f5f5f5] placeholder:text-[#68686d] focus-visible:border-[#ffd100] focus-visible:ring-[#ffd100]"
+              className="h-10 rounded-[4px] border-border bg-background text-base text-foreground placeholder:text-muted-foreground focus-visible:border-primary focus-visible:ring-primary"
             />
           </div>
 
           {emailError && (
-            <div className="rounded-[4px] border border-[#dc2626]/50 bg-[#dc2626]/10 px-3 py-2 text-base font-medium text-[#ef4444]">
+            <div className="rounded-[4px] border border-destructive/50 bg-destructive/10 px-3 py-2 text-base font-medium text-destructive">
               {emailError}
             </div>
           )}
@@ -470,15 +479,15 @@ export function CounterLoginPanel({
           <Button
             type="submit"
             disabled={isSigningInEmail}
-            className="h-11 w-full rounded-[4px] bg-[#ffd100] text-base font-black tracking-wider text-[#111114] uppercase hover:bg-[#e6b800]"
+            className="h-11 w-full rounded-[4px] bg-primary text-base font-black tracking-wider text-primary-foreground uppercase hover:bg-secondary"
           >
             {isSigningInEmail ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                MENGESAHKAN AKAUN...
+                {t("signingIn")}
               </>
             ) : (
-              "LOG MASUK & AKTIFKAN KAUNTER"
+              t("signInActivate")
             )}
           </Button>
         </form>

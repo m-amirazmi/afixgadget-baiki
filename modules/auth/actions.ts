@@ -3,8 +3,8 @@
 import { revalidatePath } from "next/cache";
 import type { Outlet } from "@/db/schema";
 import {
+  clearActiveStaffCookie,
   clearAllCounterCookies,
-  lockCounterStaff,
   setActiveOutletCookie,
   switchStaffByPin,
 } from "./counter-session";
@@ -17,6 +17,7 @@ import {
 } from "./guards";
 import {
   PinAuthError,
+  verifyCounterUnlockPin,
   verifyManagerOverridePin,
   type VerifiedStaff,
 } from "./pin";
@@ -87,15 +88,32 @@ export async function selectActiveOutletAction(
   }
 }
 
-export async function lockCounterAction(): Promise<AuthActionResult> {
+export async function verifyCounterUnlockPinAction(
+  pin: string,
+): Promise<AuthActionResult> {
   try {
-    await lockCounterStaff();
-    revalidatePath("/", "layout");
+    const ctx = await requireCounterSession();
+    const rateLimitKey = `${ctx.outlet.id}:${ctx.terminalSession.session.id}:${ctx.staff.id}`;
+    await verifyCounterUnlockPin(pin, ctx.staff.id, rateLimitKey);
     return { ok: true, data: undefined };
   } catch (error) {
+    if (error instanceof PinAuthError) {
+      return {
+        ok: false,
+        error: error.message,
+        code: error.code,
+        retryAfterSeconds: error.retryAfterSeconds,
+      };
+    }
+    if (error instanceof AuthGuardError) {
+      return { ok: false, error: error.message, code: error.code };
+    }
     return {
       ok: false,
-      error: error instanceof Error ? error.message : "Failed to lock counter",
+      error:
+        error instanceof Error
+          ? error.message
+          : "Failed to verify counter unlock PIN",
     };
   }
 }
@@ -112,6 +130,24 @@ export async function clearCounterCookiesAction(): Promise<AuthActionResult> {
         error instanceof Error
           ? error.message
           : "Failed to clear counter session",
+    };
+  }
+}
+
+export async function switchCounterUserAction(): Promise<AuthActionResult> {
+  try {
+    await requireCounterSession();
+    await clearActiveStaffCookie();
+    revalidatePath("/", "layout");
+    return { ok: true, data: undefined };
+  } catch (error) {
+    if (error instanceof AuthGuardError) {
+      return { ok: false, error: error.message, code: error.code };
+    }
+    return {
+      ok: false,
+      error:
+        error instanceof Error ? error.message : "Failed to switch counter user",
     };
   }
 }
