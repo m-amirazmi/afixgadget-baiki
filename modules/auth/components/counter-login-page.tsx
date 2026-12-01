@@ -1,13 +1,10 @@
 "use client";
 
 import { CounterLoginPanel } from "@/modules/auth/components/counter-login-panel";
-import type { User } from "@/db/schema";
 import Image from "next/image";
 import { LanguageSwitcher } from "@/modules/shared/components/language-switcher";
 import { ThemeSwitcher } from "@/modules/shared/components/theme-switcher";
 import { useLanguage } from "@/modules/shared/language";
-
-type StaffRole = User["role"];
 
 interface CounterLoginPageProps {
   shopName: string;
@@ -18,19 +15,13 @@ interface CounterLoginPageProps {
     phone: string | null;
     isHq: boolean;
   }>;
-  initialOutletId: string | null;
-  currentOutletName: string | null;
-  hasTerminalSession: boolean;
-  terminalUserRole: StaffRole | null;
+  terminal: { id: string; name: string; outletName: string } | null;
 }
 
 export function CounterLoginPage({
   shopName,
   outlets,
-  initialOutletId,
-  currentOutletName,
-  hasTerminalSession,
-  terminalUserRole,
+  terminal,
 }: CounterLoginPageProps) {
   const { t } = useLanguage();
 
@@ -67,10 +58,10 @@ export function CounterLoginPage({
           <span className="hidden items-center gap-2 border border-border bg-card px-3 py-1.5 font-mono text-xs text-muted-foreground sm:inline-flex">
             <span
               className={`h-2 w-2 rounded-full ${
-                hasTerminalSession ? "bg-emerald-400" : "bg-[#ffd100]"
+                terminal ? "bg-emerald-400" : "bg-[#ffd100]"
               }`}
             />
-            {hasTerminalSession
+            {terminal
               ? t("terminalActive")
               : t("activationRequired")}
           </span>
@@ -89,7 +80,7 @@ export function CounterLoginPage({
             </h1>
 
             <p className="max-w-md text-base leading-relaxed text-muted-foreground">
-              {hasTerminalSession
+              {terminal
                 ? t("terminalVerifiedPrompt")
                 : t("newTerminalPrompt")}
             </p>
@@ -103,10 +94,10 @@ export function CounterLoginPage({
               <div className="mt-1 flex items-center gap-2 text-base font-bold">
                 <span
                   className={`h-2 w-2 rounded-full ${
-                    hasTerminalSession ? "bg-emerald-400" : "bg-amber-400"
+                    terminal ? "bg-emerald-400" : "bg-amber-400"
                   }`}
                 />
-                {hasTerminalSession
+                {terminal
                   ? t("terminalActive")
                   : t("activationRequired")}
               </div>
@@ -117,7 +108,7 @@ export function CounterLoginPage({
                 {t("currentBranch")}
               </div>
               <div className="mt-1 truncate text-base font-bold text-primary uppercase">
-                {currentOutletName ?? t("branchNotSelected")}
+                {terminal?.outletName ?? t("branchNotSelected")}
               </div>
             </div>
           </div>
@@ -129,7 +120,7 @@ export function CounterLoginPage({
               </div>
               <div className="flex flex-wrap gap-2">
                 {outlets.map((outlet) => {
-                  const isCurrent = outlet.id === initialOutletId;
+                  const isCurrent = terminal?.outletName === outlet.name;
                   return (
                     <span
                       key={outlet.id}
@@ -151,9 +142,7 @@ export function CounterLoginPage({
         <section className="flex flex-col items-center gap-3 lg:col-span-6 lg:items-end">
           <CounterLoginPanel
             outlets={outlets}
-            initialOutletId={initialOutletId}
-            hasTerminalSession={hasTerminalSession}
-            terminalUserRole={terminalUserRole}
+            terminal={terminal}
           />
           <div className="flex w-full max-w-2xl justify-center gap-2">
             <LanguageSwitcher />

@@ -1,15 +1,18 @@
 import "server-only";
+import { createHash, randomBytes } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { cookies } from "next/headers";
 import { db } from "@/db";
-import { outlets, users, type Outlet } from "@/db/schema";
+import { outlets, terminals, users, type Outlet } from "@/db/schema";
 import { verifyStaffPin, type VerifiedStaff } from "./pin";
 
 export const ACTIVE_OUTLET_COOKIE = "active_outlet_id";
 export const ACTIVE_STAFF_COOKIE = "active_staff_id";
+export const TERMINAL_COOKIE = "baiki_terminal";
 
 const OUTLET_COOKIE_MAX_AGE = 60 * 60 * 24 * 90; // 90 days
 const STAFF_COOKIE_MAX_AGE = 60 * 60 * 8; // 8-hour shift
+const TERMINAL_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
 
 const baseCookieOptions = {
   httpOnly: true,
@@ -106,4 +109,55 @@ export async function clearAllCounterCookies(): Promise<void> {
   const cookieStore = await cookies();
   cookieStore.delete(ACTIVE_STAFF_COOKIE);
   cookieStore.delete(ACTIVE_OUTLET_COOKIE);
+}
+
+export function hashTerminalToken(token: string): string {
+  return createHash("sha256").update(token).digest("hex");
+}
+
+export function createTerminalToken(): { token: string; tokenHash: string } {
+  const token = randomBytes(32).toString("base64url");
+  return { token, tokenHash: hashTerminalToken(token) };
+}
+
+export async function setTerminalCookie(token: string): Promise<void> {
+  const cookieStore = await cookies();
+  cookieStore.set(TERMINAL_COOKIE, token, {
+    ...baseCookieOptions,
+    maxAge: TERMINAL_COOKIE_MAX_AGE,
+  });
+}
+
+export async function clearTerminalCookie(): Promise<void> {
+  const cookieStore = await cookies();
+  cookieStore.delete(TERMINAL_COOKIE);
+}
+
+export async function getActiveTerminal() {
+  const cookieStore = await cookies();
+  const token = cookieStore.get(TERMINAL_COOKIE)?.value;
+  if (!token) return null;
+
+  const terminal = await db.query.terminals.findFirst({
+    where: and(
+      eq(terminals.tokenHash, hashTerminalToken(token)),
+      eq(terminals.status, "ACTIVE"),
+    ),
+    with: { outlet: true },
+  });
+
+  if (!terminal || terminal.outlet.status !== "ACTIVE") {
+    cookieStore.delete(TERMINAL_COOKIE);
+    return null;
+  }
+
+  const lastSeen = terminal.lastSeenAt?.getTime() ?? 0;
+  if (Date.now() - lastSeen >= 5 * 60 * 1000) {
+    await db
+      .update(terminals)
+      .set({ lastSeenAt: new Date() })
+      .where(eq(terminals.id, terminal.id));
+  }
+
+  return terminal;
 }

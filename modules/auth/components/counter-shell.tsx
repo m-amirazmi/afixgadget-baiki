@@ -137,6 +137,8 @@ function NavLinkPendingIndicator() {
 
 interface CounterShellProps {
   shopName: string;
+  mode: "TERMINAL" | "REMOTE";
+  terminalName: string | null;
   staff: {
     id: string;
     name: string;
@@ -157,6 +159,8 @@ interface CounterShellProps {
 
 export function CounterShell({
   shopName,
+  mode,
+  terminalName,
   staff,
   currentOutlet,
   outlets,
@@ -463,6 +467,9 @@ export function CounterShell({
               <p className="mt-2 text-sm text-muted-foreground">
                 {t("continueWithPin")}
               </p>
+              <p className="mt-2 border border-border bg-background px-3 py-2 text-sm font-bold text-foreground">
+                Counter locked by {staff.name}
+              </p>
             </div>
 
             <div
@@ -706,7 +713,7 @@ export function CounterShell({
               <Menu className="h-4 w-4" />
             </button>
 
-            {staff.role === "OWNER" && outlets.length > 1 ? (
+            {mode === "REMOTE" && staff.role === "OWNER" && outlets.length > 1 ? (
               <div className="flex min-w-0 flex-1 items-center gap-2 sm:flex-none">
                 <span className="hidden text-sm font-bold tracking-wider text-muted-foreground uppercase sm:inline">
                   {t("branch")}:
@@ -750,6 +757,11 @@ export function CounterShell({
               <div className="flex min-w-0 max-w-[calc(100vw-7rem)] flex-1 items-center gap-2 rounded-none border border-border border-l-[3px] border-l-primary bg-card px-2 py-1.5 text-sm font-extrabold uppercase sm:max-w-none sm:flex-none sm:px-3 sm:text-base">
                 <Building2 className="h-3.5 w-3.5 text-primary" />
                 <span className="truncate">{currentOutlet.name}</span>
+                {mode === "TERMINAL" && terminalName && (
+                  <span className="hidden truncate border-l border-border pl-2 text-xs sm:inline">
+                    {terminalName}
+                  </span>
+                )}
                 {currentOutlet.isHq && (
                   <span className="rounded-none bg-primary px-1.5 py-0.5 text-xs font-black text-primary-foreground">
                     HQ
@@ -806,15 +818,19 @@ export function CounterShell({
                   </div>
                 </DropdownMenuGroup>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  disabled={isSessionActionPending}
-                  onClick={() => void handleSwitchUser()}
-                  className="font-medium uppercase"
-                >
-                  <UserRound />
-                  {t("switchUser")}
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
+                {mode === "TERMINAL" && (
+                  <>
+                    <DropdownMenuItem
+                      disabled={isSessionActionPending}
+                      onClick={() => void handleSwitchUser()}
+                      className="font-medium uppercase"
+                    >
+                      <UserRound />
+                      {t("switchUser")}
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                  </>
+                )}
                 <DropdownMenuItem
                   disabled={isSessionActionPending}
                   onClick={() => void handleEndSession()}
@@ -827,17 +843,19 @@ export function CounterShell({
               </DropdownMenuContent>
             </DropdownMenu>
 
-            <Button
-              type="button"
-              variant="destructive"
-              size="sm"
-              onClick={handleLockCounter}
-              aria-label={t("lockCounter")}
-              className="h-9 shrink-0 border-destructive bg-destructive px-2 text-sm tracking-wider text-destructive-foreground uppercase hover:bg-destructive/90 sm:px-4 sm:text-base"
-            >
-              <Lock className="h-3.5 w-3.5 sm:mr-1.5" />
-              <span className="hidden sm:inline">{t("lockCounter")}</span>
-            </Button>
+            {mode === "TERMINAL" && (
+              <Button
+                type="button"
+                variant="destructive"
+                size="sm"
+                onClick={handleLockCounter}
+                aria-label={t("lockCounter")}
+                className="h-9 shrink-0 border-destructive bg-destructive px-2 text-sm tracking-wider text-destructive-foreground uppercase hover:bg-destructive/90 sm:px-4 sm:text-base"
+              >
+                <Lock className="h-3.5 w-3.5 sm:mr-1.5" />
+                <span className="hidden sm:inline">{t("lockCounter")}</span>
+              </Button>
+            )}
           </div>
         </header>
         <div className="h-14 shrink-0 lg:hidden" aria-hidden="true" />

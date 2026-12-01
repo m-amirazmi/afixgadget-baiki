@@ -16,17 +16,29 @@ import {
   repairTickets,
 } from "./repair";
 import { saleItems, sales } from "./sales";
-import { outlets } from "./shop";
+import { outlets, terminals } from "./shop";
 import { brands, categories, categoryScopes, models } from "./taxonomy";
 
 // --- Shop & Outlets ---
 export const outletsRelations = relations(outlets, ({ many }) => ({
   users: many(users),
+  terminals: many(terminals),
   outletStock: many(outletStock),
   serializedUnits: many(serializedUnits),
   stockMovements: many(stockMovements),
   repairTickets: many(repairTickets),
   sales: many(sales),
+}));
+
+export const terminalsRelations = relations(terminals, ({ one }) => ({
+  outlet: one(outlets, {
+    fields: [terminals.outletId],
+    references: [outlets.id],
+  }),
+  activatedBy: one(users, {
+    fields: [terminals.activatedById],
+    references: [users.id],
+  }),
 }));
 
 // --- Auth & Staff ---

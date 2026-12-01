@@ -1,10 +1,16 @@
-import "server-only";
+"server-only";
+
 import { and, eq } from "drizzle-orm";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { db } from "@/db";
 import { outlets, users, type Outlet, type User } from "@/db/schema";
 import { auth } from "@/lib/auth";
-import { getCounterCookieIds } from "./counter-session";
+import {
+  ACTIVE_OUTLET_COOKIE,
+  ACTIVE_STAFF_COOKIE,
+  getActiveTerminal,
+  getCounterCookieIds,
+} from "./counter-session";
 import type { VerifiedStaff } from "./pin";
 
 export type StaffRole = User["role"];
@@ -27,25 +33,42 @@ export class AuthGuardError extends Error {
   }
 }
 
-export interface TerminalContext {
-  session: AuthSessionResult;
-  user: VerifiedStaff;
+export type AppSession =
+  | {
+      mode: "TERMINAL";
+      user: VerifiedStaff;
+      outletId: string;
+      outletName: string;
+      terminalId: string;
+      terminalName: string;
+      canSwitchOutlet: false;
+    }
+  | {
+      mode: "REMOTE";
+      user: VerifiedStaff;
+      outletId: string;
+      outletName: string;
+      canSwitchOutlet: boolean;
+    };
+
+export type CounterContext = AppSession & {
+  outlet: Outlet;
+  staff: VerifiedStaff;
+  terminalSession: AuthSessionResult | null;
+  terminalUser: VerifiedStaff | null;
+};
+
+export interface OptionalCounterState {
+  terminalSession: AuthSessionResult | null;
+  terminalUser: VerifiedStaff | null;
+  outlet: Outlet | null;
+  staff: VerifiedStaff | null;
+  appSession: AppSession | null;
 }
 
-export async function requireTerminalSession(): Promise<TerminalContext> {
-  const session = await auth.api.getSession({
-    headers: await headers(),
-  });
-
-  if (!session) {
-    throw new AuthGuardError(
-      "Terminal login required",
-      "UNAUTHENTICATED_TERMINAL",
-    );
-  }
-
+async function findActiveUser(userId: string): Promise<VerifiedStaff | null> {
   const user = await db.query.users.findFirst({
-    where: and(eq(users.id, session.user.id), eq(users.status, "ACTIVE")),
+    where: and(eq(users.id, userId), eq(users.status, "ACTIVE")),
     columns: {
       id: true,
       name: true,
@@ -55,163 +78,166 @@ export async function requireTerminalSession(): Promise<TerminalContext> {
       status: true,
     },
   });
+  return user ?? null;
+}
 
-  if (!user) {
+async function resolveRemoteSession(): Promise<{
+  session: AuthSessionResult;
+  appSession: AppSession;
+  outlet: Outlet;
+  user: VerifiedStaff;
+} | null> {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session) return null;
+
+  const user = await findActiveUser(session.user.id);
+  if (!user || (user.role !== "OWNER" && user.role !== "OUTLET_MANAGER")) {
+    return null;
+  }
+
+  let outlet: Outlet | undefined;
+  if (user.role === "OUTLET_MANAGER") {
+    if (!user.outletId) {
+      throw new AuthGuardError(
+        "Outlet manager account has no assigned branch",
+        "OUTLET_NOT_SELECTED",
+      );
+    }
+    outlet = await db.query.outlets.findFirst({
+      where: and(eq(outlets.id, user.outletId), eq(outlets.status, "ACTIVE")),
+    });
+  } else {
+    const cookieStore = await cookies();
+    const activeOutletId = cookieStore.get(ACTIVE_OUTLET_COOKIE)?.value;
+    if (activeOutletId) {
+      outlet = await db.query.outlets.findFirst({
+        where: and(
+          eq(outlets.id, activeOutletId),
+          eq(outlets.status, "ACTIVE"),
+        ),
+      });
+    }
+    if (!outlet) {
+      outlet = await db.query.outlets.findFirst({
+        where: and(eq(outlets.isHq, true), eq(outlets.status, "ACTIVE")),
+      });
+    }
+    if (!outlet) {
+      outlet = await db.query.outlets.findFirst({
+        where: eq(outlets.status, "ACTIVE"),
+      });
+    }
+  }
+
+  if (!outlet) {
     throw new AuthGuardError(
-      "Terminal user account is inactive or missing",
-      "UNAUTHENTICATED_TERMINAL",
+      "No active branch is available",
+      "OUTLET_NOT_SELECTED",
     );
   }
 
-  return { session, user };
-}
-
-export interface CounterContext {
-  terminalSession: AuthSessionResult;
-  terminalUser: VerifiedStaff;
-  outlet: Outlet;
-  staff: VerifiedStaff;
-}
-
-export interface OptionalCounterState {
-  terminalSession: AuthSessionResult | null;
-  terminalUser: VerifiedStaff | null;
-  outlet: Outlet | null;
-  staff: VerifiedStaff | null;
+  return {
+    session,
+    outlet,
+    user,
+    appSession: {
+      mode: "REMOTE",
+      user,
+      outletId: outlet.id,
+      outletName: outlet.name,
+      canSwitchOutlet: user.role === "OWNER",
+    },
+  };
 }
 
 export async function getOptionalCounterContext(): Promise<OptionalCounterState> {
-  const terminalSession = await auth.api.getSession({
-    headers: await headers(),
-  });
-
-  if (!terminalSession) {
+  const terminal = await getActiveTerminal();
+  if (terminal) {
+    const { staffId } = await getCounterCookieIds();
+    if (!staffId) {
+      return {
+        terminalSession: null,
+        terminalUser: null,
+        outlet: terminal.outlet,
+        staff: null,
+        appSession: null,
+      };
+    }
+    const staff = await findActiveUser(staffId);
+    if (!staff) {
+      return {
+        terminalSession: null,
+        terminalUser: null,
+        outlet: terminal.outlet,
+        staff: null,
+        appSession: null,
+      };
+    }
+    const appSession: AppSession = {
+      mode: "TERMINAL",
+      user: staff,
+      outletId: terminal.outletId,
+      outletName: terminal.outlet.name,
+      terminalId: terminal.id,
+      terminalName: terminal.name,
+      canSwitchOutlet: false,
+    };
     return {
       terminalSession: null,
-      terminalUser: null,
-      outlet: null,
-      staff: null,
+      terminalUser: staff,
+      outlet: terminal.outlet,
+      staff,
+      appSession,
     };
   }
 
-  const { outletId, staffId } = await getCounterCookieIds();
-
-  const [terminalUser, outlet, staff] = await Promise.all([
-    db.query.users.findFirst({
-      where: and(
-        eq(users.id, terminalSession.user.id),
-        eq(users.status, "ACTIVE"),
-      ),
-      columns: {
-        id: true,
-        name: true,
-        email: true,
-        role: true,
-        outletId: true,
-        status: true,
-      },
-    }),
-    outletId
-      ? db.query.outlets.findFirst({
-          where: and(eq(outlets.id, outletId), eq(outlets.status, "ACTIVE")),
-        })
-      : Promise.resolve(undefined),
-    staffId
-      ? db.query.users.findFirst({
-          where: and(eq(users.id, staffId), eq(users.status, "ACTIVE")),
-          columns: {
-            id: true,
-            name: true,
-            email: true,
-            role: true,
-            outletId: true,
-            status: true,
-          },
-        })
-      : Promise.resolve(undefined),
-  ]);
-
-  if (!terminalUser) {
+  const remote = await resolveRemoteSession();
+  if (!remote) {
     return {
       terminalSession: null,
       terminalUser: null,
       outlet: null,
       staff: null,
+      appSession: null,
     };
   }
 
   return {
-    terminalSession,
-    terminalUser,
-    outlet: outlet ?? null,
-    staff: staff ?? null,
+    terminalSession: remote.session,
+    terminalUser: remote.user,
+    outlet: remote.outlet,
+    staff: remote.user,
+    appSession: remote.appSession,
   };
 }
 
 export async function requireCounterSession(): Promise<CounterContext> {
-  const { session: terminalSession, user: terminalUser } =
-    await requireTerminalSession();
-  const { outletId, staffId } = await getCounterCookieIds();
-
-  if (!outletId) {
+  const state = await getOptionalCounterContext();
+  if (!state.appSession || !state.outlet || !state.staff) {
     throw new AuthGuardError(
-      "No active branch selected for this terminal",
-      "OUTLET_NOT_SELECTED",
+      "Active terminal PIN or remote management login required",
+      "UNAUTHENTICATED_TERMINAL",
     );
   }
 
-  if (!staffId) {
-    throw new AuthGuardError(
-      "Counter is locked. Enter your 4-digit PIN.",
-      "STAFF_LOCKED",
-    );
-  }
-
-  const [outlet, staff] = await Promise.all([
-    db.query.outlets.findFirst({
-      where: and(eq(outlets.id, outletId), eq(outlets.status, "ACTIVE")),
-    }),
-    db.query.users.findFirst({
-      where: and(eq(users.id, staffId), eq(users.status, "ACTIVE")),
-      columns: {
-        id: true,
-        name: true,
-        email: true,
-        role: true,
-        outletId: true,
-        status: true,
-      },
-    }),
-  ]);
-
-  if (!outlet) {
-    throw new AuthGuardError(
-      "Active branch is invalid or inactive",
-      "OUTLET_NOT_SELECTED",
-    );
-  }
-
-  if (!staff) {
-    throw new AuthGuardError(
-      "Active staff session is invalid or inactive",
-      "STAFF_LOCKED",
-    );
-  }
-
-  return { terminalSession, terminalUser, outlet, staff };
+  return {
+    ...state.appSession,
+    outlet: state.outlet,
+    staff: state.staff,
+    terminalSession: state.terminalSession,
+    terminalUser: state.terminalUser,
+  };
 }
 
 export async function requireRole(
   allowedRoles: readonly StaffRole[],
 ): Promise<CounterContext> {
   const ctx = await requireCounterSession();
-
   if (!allowedRoles.includes(ctx.staff.role)) {
     throw new AuthGuardError(
       `Role "${ctx.staff.role}" is not permitted to perform this action`,
       "FORBIDDEN",
     );
   }
-
   return ctx;
 }

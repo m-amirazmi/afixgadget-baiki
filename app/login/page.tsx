@@ -4,11 +4,16 @@ import { db } from "@/db";
 import { outlets, shopSettings } from "@/db/schema";
 import { CounterLoginPage } from "@/modules/auth/components/counter-login-page";
 import { getOptionalCounterContext } from "@/modules/auth/guards";
+import { getActiveTerminal } from "@/modules/auth/counter-session";
 
 export default async function LoginPage() {
   const ctx = await getOptionalCounterContext();
+  const terminal = await getActiveTerminal();
 
-  if (ctx.terminalSession && ctx.staff && ctx.outlet) {
+  if (ctx.appSession && ctx.appSession.mode === "REMOTE") {
+    redirect("/pos");
+  }
+  if (terminal && ctx.staff) {
     redirect("/pos");
   }
 
@@ -35,10 +40,15 @@ export default async function LoginPage() {
     <CounterLoginPage
       shopName={settings?.shopName ?? "AFIX GADGET"}
       outlets={activeOutlets}
-      initialOutletId={ctx.outlet?.id ?? activeOutlets[0]?.id ?? null}
-      currentOutletName={ctx.outlet?.name ?? null}
-      hasTerminalSession={Boolean(ctx.terminalSession && ctx.terminalUser)}
-      terminalUserRole={ctx.terminalUser?.role ?? null}
+      terminal={
+        terminal
+          ? {
+              id: terminal.id,
+              name: terminal.name,
+              outletName: terminal.outlet.name,
+            }
+          : null
+      }
     />
   );
 }

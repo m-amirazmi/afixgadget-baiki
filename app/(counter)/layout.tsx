@@ -26,8 +26,7 @@ async function CounterLayoutContent({
 }) {
   const ctx = await getOptionalCounterContext();
 
-  // Require an active terminal session, active staff identity, and bound outlet
-  if (!ctx.terminalSession || !ctx.staff || !ctx.outlet) {
+  if (!ctx.appSession || !ctx.staff || !ctx.outlet) {
     redirect("/login");
   }
 
@@ -70,6 +69,12 @@ async function CounterLayoutContent({
         isHq: ctx.outlet.isHq,
       }}
       outlets={activeOutlets}
+      mode={ctx.appSession.mode}
+      terminalName={
+        ctx.appSession.mode === "TERMINAL"
+          ? ctx.appSession.terminalName
+          : null
+      }
     >
       {children}
     </CounterShell>
