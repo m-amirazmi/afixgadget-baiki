@@ -13,13 +13,13 @@ import {
   upsertBrand,
   upsertCategory,
   upsertModel,
-  type CategoryWithScopes,
-  type TaxonomyTreeNode,
 } from "./dal";
 import {
   upsertBrandSchema,
   upsertCategorySchema,
   upsertModelSchema,
+  type CategoryWithScopes,
+  type TaxonomyTreeNode,
   type TaxonomyScope,
 } from "./schema";
 

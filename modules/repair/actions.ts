@@ -8,7 +8,12 @@ import type {
   RepairTicket,
   RepairTicketItem,
 } from "@/db/schema";
-import { deleteObject } from "@/lib/storage";
+import {
+  buildRepairAttachmentKey,
+  deleteObject,
+  getPresignedDownloadUrls,
+  getPresignedUploadUrl,
+} from "@/lib/storage";
 import {
   requireCounterSession,
   requireRole,
@@ -22,32 +27,38 @@ import {
   findCustomerIntakeDetailsByPhone,
   getRepairTicketByTrackingToken,
   getRepairTicketDetail,
+  getRepairTicketWorkAccess,
   listRepairIssueOptions,
+  listRepairWorkbenchCatalog,
+  listRepairWorkbenchSerializedUnits,
   listRepairTickets,
+  removeRepairAttachment,
   removeRepairTicketItem,
   saveRepairIssueOption,
   updateRepairStatus,
   updateRepairIssueOptionStatus,
   type RepairIssueOptionSettingsDTO,
-  type RepairTicketDetailDTO,
-  type RepairTicketSummaryDTO,
 } from "./dal";
 import {
   addRepairAttachmentSchema,
   addRepairTicketItemSchema,
+  attachmentStageSchema,
   assignRepairTechnicianSchema,
   createRepairTicketSchema,
   removeRepairTicketItemSchema,
   saveRepairIssueOptionSchema,
   updateRepairIssueOptionStatusSchema,
   updateRepairStatusSchema,
+  type ActionResult,
   type PublicRepairTrackerDTO,
+  type RepairTicketWorkbenchDetailDTO,
+  type RepairWorkbenchTicketDTO,
+  type RepairWorkbenchCatalogItemDTO,
+  type RepairWorkbenchSerializedUnitDTO,
   type RepairStatus,
 } from "./schema";
 
-export type ActionResult<T = void> =
-  | { ok: true; data: T }
-  | { ok: false; error: string; fieldErrors?: Record<string, string[]> };
+export type { ActionResult };
 
 export async function getRepairIssueOptionsAction(): Promise<
   ActionResult<RepairIssueOptionSettingsDTO[]>
@@ -194,20 +205,39 @@ export async function createRepairTicketAction(
 }
 
 export async function listRepairTicketsAction(options?: {
-  allOutlets?: boolean;
   statuses?: RepairStatus[];
   assignedTechnicianId?: string;
   search?: string;
-}): Promise<ActionResult<RepairTicketSummaryDTO[]>> {
+}): Promise<ActionResult<RepairWorkbenchTicketDTO[]>> {
   try {
-    const session = await requireCounterSession();
+    const session = await requireRole([
+      "OWNER",
+      "OUTLET_MANAGER",
+      "TECHNICIAN",
+    ]);
     const rows = await listRepairTickets({
-      outletId: options?.allOutlets ? undefined : session.outlet.id,
+      outletId: session.outlet.id,
       statuses: options?.statuses,
       assignedTechnicianId: options?.assignedTechnicianId,
       search: options?.search,
     });
-    return { ok: true, data: rows };
+    return {
+      ok: true,
+      data: rows.map((row) => ({
+        id: row.id,
+        ticketNo: row.ticketNo,
+        status: row.status,
+        createdAt: row.createdAt,
+        estimatedPrice: row.estimatedPrice,
+        assignedTechnicianId: row.assignedTechnicianId,
+        customerName: row.customerName,
+        customerPhone: row.customerPhone,
+        brandName: row.brandName,
+        modelName: row.modelName,
+        assignedTechnicianName: row.assignedTechnicianName,
+        billedTotal: row.billedTotal,
+      })),
+    };
   } catch (err) {
     return {
       ok: false,
@@ -219,11 +249,93 @@ export async function listRepairTicketsAction(options?: {
 
 export async function getRepairTicketDetailAction(
   ticketId: string,
-): Promise<ActionResult<RepairTicketDetailDTO | null>> {
+): Promise<
+  ActionResult<RepairTicketWorkbenchDetailDTO | null>
+> {
   try {
-    await requireCounterSession();
-    const detail = await getRepairTicketDetail(ticketId);
-    return { ok: true, data: detail };
+    const session = await requireRole([
+      "OWNER",
+      "OUTLET_MANAGER",
+      "TECHNICIAN",
+    ]);
+    const detail = await getRepairTicketDetail(ticketId, session.outlet.id);
+    if (!detail) return { ok: true, data: null };
+
+    if (
+      session.staff.role === "TECHNICIAN" &&
+      detail.assignedTechnicianId &&
+      detail.assignedTechnicianId !== session.staff.id
+    ) {
+      return { ok: true, data: null };
+    }
+
+    const attachmentUrls = await getPresignedDownloadUrls(
+      detail.attachments.map((attachment) => attachment.objectKey),
+    );
+    return {
+      ok: true,
+      data: {
+        id: detail.id,
+        ticketNo: detail.ticketNo,
+        status: detail.status,
+        createdAt: detail.createdAt,
+        assignedTechnicianId: detail.assignedTechnicianId,
+        assignedTechnicianName: detail.assignedTechnicianName,
+        customerName: detail.customerName,
+        customerPhone: detail.customerPhone,
+        categoryName: detail.categoryName,
+        brandName: detail.brandName,
+        modelName: detail.modelName,
+        deviceImeiOrSerial: detail.deviceImeiOrSerial,
+        devicePasscode:
+          session.staff.role === "TECHNICIAN" &&
+          detail.assignedTechnicianId !== session.staff.id
+            ? null
+            : detail.devicePasscode,
+        reportedIssue: detail.reportedIssue,
+        technicianNotes: detail.technicianNotes,
+        estimatedPrice: detail.estimatedPrice,
+        billedTotal: detail.billedTotal,
+        selectedIssues: detail.selectedIssues,
+        items: detail.items.map(
+          ({
+            id,
+            description,
+            quantity,
+            unitPrice,
+            itemType,
+            serializedUnitImeiOrSerial,
+          }) => ({
+            id,
+            description,
+            quantity,
+            unitPrice,
+            itemType,
+            serializedUnitImeiOrSerial,
+          }),
+        ),
+        attachments: detail.attachments.map(
+          ({ id, stage, objectKey, caption, createdAt }) => ({
+            id,
+            stage,
+            objectKey,
+            caption,
+            createdAt,
+          }),
+        ),
+        attachmentUrls,
+        statusLogs: detail.statusLogs.map(
+          ({ id, fromStatus, toStatus, note, createdAt, changedByName }) => ({
+            id,
+            fromStatus,
+            toStatus,
+            note,
+            createdAt,
+            changedByName,
+          }),
+        ),
+      },
+    };
   } catch (err) {
     return {
       ok: false,
@@ -237,8 +349,14 @@ export async function claimRepairTicketAction(
   ticketId: string,
 ): Promise<ActionResult> {
   try {
-    const session = await requireCounterSession();
-    await assignRepairTechnician(ticketId, session.staff.id, session.staff.id);
+    const session = await requireRole(["TECHNICIAN"]);
+    await assignRepairTechnician(
+      ticketId,
+      session.staff.id,
+      session.staff.id,
+      session.outlet.id,
+      true,
+    );
     revalidatePath("/repairs");
     return { ok: true, data: undefined };
   } catch (err) {
@@ -254,7 +372,7 @@ export async function assignRepairTechnicianAction(
   raw: unknown,
 ): Promise<ActionResult> {
   try {
-    const session = await requireCounterSession();
+    const session = await requireRole(["OWNER", "OUTLET_MANAGER"]);
     const parsed = assignRepairTechnicianSchema.safeParse(raw);
     if (!parsed.success) {
       return {
@@ -268,6 +386,7 @@ export async function assignRepairTechnicianAction(
       parsed.data.ticketId,
       parsed.data.technicianId,
       session.staff.id,
+      session.outlet.id,
     );
 
     revalidatePath("/repairs");
@@ -284,7 +403,11 @@ export async function updateRepairStatusAction(
   raw: unknown,
 ): Promise<ActionResult<RepairTicket>> {
   try {
-    const session = await requireCounterSession();
+    const session = await requireRole([
+      "OWNER",
+      "OUTLET_MANAGER",
+      "TECHNICIAN",
+    ]);
     const parsed = updateRepairStatusSchema.safeParse(raw);
     if (!parsed.success) {
       return {
@@ -294,7 +417,12 @@ export async function updateRepairStatusAction(
       };
     }
 
-    const updated = await updateRepairStatus(parsed.data, session.staff.id);
+    const updated = await updateRepairStatus(
+      parsed.data,
+      session.staff.id,
+      session.outlet.id,
+      session.staff.role === "TECHNICIAN" ? session.staff.id : undefined,
+    );
     revalidatePath("/repairs");
     revalidatePath("/pos");
     revalidatePath("/stock");
@@ -313,7 +441,11 @@ export async function addRepairTicketItemAction(
   raw: unknown,
 ): Promise<ActionResult<RepairTicketItem>> {
   try {
-    const session = await requireCounterSession();
+    const session = await requireRole([
+      "OWNER",
+      "OUTLET_MANAGER",
+      "TECHNICIAN",
+    ]);
     const parsed = addRepairTicketItemSchema.safeParse(raw);
     if (!parsed.success) {
       return {
@@ -323,7 +455,12 @@ export async function addRepairTicketItemAction(
       };
     }
 
-    const created = await addRepairTicketItem(parsed.data, session.staff.id);
+    const created = await addRepairTicketItem(
+      parsed.data,
+      session.staff.id,
+      session.outlet.id,
+      session.staff.role === "TECHNICIAN" ? session.staff.id : undefined,
+    );
     revalidatePath("/repairs");
     revalidatePath("/stock");
     return { ok: true, data: created };
@@ -340,7 +477,11 @@ export async function removeRepairTicketItemAction(
   raw: unknown,
 ): Promise<ActionResult> {
   try {
-    const session = await requireCounterSession();
+    const session = await requireRole([
+      "OWNER",
+      "OUTLET_MANAGER",
+      "TECHNICIAN",
+    ]);
     const parsed = removeRepairTicketItemSchema.safeParse(raw);
     if (!parsed.success) {
       return {
@@ -354,6 +495,8 @@ export async function removeRepairTicketItemAction(
       parsed.data.ticketId,
       parsed.data.itemId,
       session.staff.id,
+      session.outlet.id,
+      session.staff.role === "TECHNICIAN" ? session.staff.id : undefined,
     );
     revalidatePath("/repairs");
     revalidatePath("/stock");
@@ -373,7 +516,11 @@ export async function addRepairAttachmentAction(
   raw: unknown,
 ): Promise<ActionResult<RepairAttachment>> {
   try {
-    const session = await requireCounterSession();
+    const session = await requireRole([
+      "OWNER",
+      "OUTLET_MANAGER",
+      "TECHNICIAN",
+    ]);
     const parsed = addRepairAttachmentSchema.safeParse(raw);
     if (!parsed.success) {
       return {
@@ -383,7 +530,12 @@ export async function addRepairAttachmentAction(
       };
     }
 
-    const created = await addRepairAttachment(parsed.data, session.staff.id);
+    const created = await addRepairAttachment(
+      parsed.data,
+      session.staff.id,
+      session.outlet.id,
+      session.staff.role === "TECHNICIAN" ? session.staff.id : undefined,
+    );
     revalidatePath("/repairs");
     return { ok: true, data: created };
   } catch (err) {
@@ -398,11 +550,23 @@ export async function deleteRepairAttachmentAction(
   attachmentId: string,
 ): Promise<ActionResult> {
   try {
-    await requireCounterSession();
-    const objectKey = await deleteRepairAttachment(attachmentId);
-    if (objectKey) {
-      await deleteObject(objectKey).catch(() => null);
-    }
+    const session = await requireRole([
+      "OWNER",
+      "OUTLET_MANAGER",
+      "TECHNICIAN",
+    ]);
+    const objectKey = await deleteRepairAttachment(
+      attachmentId,
+      session.outlet.id,
+      session.staff.role === "TECHNICIAN" ? session.staff.id : undefined,
+    );
+    if (!objectKey) return { ok: false, error: "Repair photo not found" };
+    await deleteObject(objectKey);
+    await removeRepairAttachment(
+      attachmentId,
+      session.outlet.id,
+      session.staff.role === "TECHNICIAN" ? session.staff.id : undefined,
+    );
     revalidatePath("/repairs");
     return { ok: true, data: undefined };
   } catch (err) {
@@ -410,6 +574,120 @@ export async function deleteRepairAttachmentAction(
       ok: false,
       error:
         err instanceof Error ? err.message : "Failed to delete repair photo",
+    };
+  }
+}
+
+export async function listRepairWorkbenchCatalogAction(): Promise<
+  ActionResult<RepairWorkbenchCatalogItemDTO[]>
+> {
+  try {
+    const session = await requireRole([
+      "OWNER",
+      "OUTLET_MANAGER",
+      "TECHNICIAN",
+    ]);
+    const items = await listRepairWorkbenchCatalog(session.outlet.id);
+    return { ok: true, data: items };
+  } catch (err) {
+    return {
+      ok: false,
+      error:
+        err instanceof Error
+          ? err.message
+          : "Failed to load repair parts and services",
+    };
+  }
+}
+
+export async function listRepairWorkbenchSerializedUnitsAction(
+  catalogItemId: string,
+): Promise<ActionResult<RepairWorkbenchSerializedUnitDTO[]>> {
+  try {
+    const session = await requireRole([
+      "OWNER",
+      "OUTLET_MANAGER",
+      "TECHNICIAN",
+    ]);
+    const units = await listRepairWorkbenchSerializedUnits(
+      catalogItemId,
+      session.outlet.id,
+    );
+    return { ok: true, data: units };
+  } catch (err) {
+    return {
+      ok: false,
+      error:
+        err instanceof Error
+          ? err.message
+          : "Failed to load serialized parts",
+    };
+  }
+}
+
+export async function createRepairAttachmentUploadUrlAction(
+  raw: unknown,
+): Promise<ActionResult<{ uploadUrl: string; objectKey: string }>> {
+  try {
+    const session = await requireRole([
+      "OWNER",
+      "OUTLET_MANAGER",
+      "TECHNICIAN",
+    ]);
+    const parsed = z
+      .object({
+        ticketId: z.uuid("Invalid repair ticket ID"),
+        stage: attachmentStageSchema,
+      })
+      .safeParse(raw);
+    if (!parsed.success) {
+      const fieldErrors: Record<string, string[]> = {};
+      for (const [field, messages] of Object.entries(
+        z.flattenError(parsed.error).fieldErrors,
+      )) {
+        if (messages) fieldErrors[field] = messages;
+      }
+      return {
+        ok: false,
+        error: "Invalid repair photo upload request",
+        fieldErrors,
+      };
+    }
+
+    const ticket = await getRepairTicketWorkAccess(
+      parsed.data.ticketId,
+      session.outlet.id,
+    );
+    if (!ticket) return { ok: false, error: "Repair ticket not found" };
+    if (ticket.status === "COMPLETED" || ticket.status === "CANCELLED") {
+      return { ok: false, error: "Cannot add photos to a closed repair ticket" };
+    }
+    if (
+      session.staff.role === "TECHNICIAN" &&
+      ticket.assignedTechnicianId !== session.staff.id
+    ) {
+      return {
+        ok: false,
+        error: "Claim this repair ticket before adding photos",
+      };
+    }
+
+    const objectKey = buildRepairAttachmentKey(
+      ticket.id,
+      parsed.data.stage,
+    );
+    const upload = await getPresignedUploadUrl({
+      objectKey,
+      contentType: "image/webp",
+    });
+    return { ok: true, data: upload };
+  } catch (err) {
+    return {
+      ok: false,
+      error:
+        err instanceof Error
+          ? err.message
+          : "Failed to prepare repair photo upload",
     };
   }
 }

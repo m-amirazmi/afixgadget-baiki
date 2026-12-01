@@ -1,13 +1,15 @@
 import "server-only";
 
-import { and, asc, desc, eq, inArray, like } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, inArray, like, or } from "drizzle-orm";
 import { db } from "@/db";
 import {
   brands,
   catalogItems,
+  categories,
   customers,
   models,
   outlets,
+  outletStock,
   repairStatusLogs,
   repairTicketItems,
   repairTickets,
@@ -17,45 +19,169 @@ import {
   shopSettings,
   users,
   type Sale,
-  type SaleItem,
 } from "@/db/schema";
 import { applyStockMovement } from "@/modules/inventory/dal";
-import type { CreateSaleInput, SaleStatus } from "./schema";
+import type {
+  CreateSaleInput,
+  PosCatalogItemDTO,
+  PosSerializedUnitDTO,
+  SaleReceiptDTO,
+  SaleStatus,
+  SaleSummaryDTO,
+} from "./schema";
 
 export type DbExecutor =
   typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
 
-export type SaleSummaryDTO = Sale & {
-  outletName: string;
-  staffName: string;
-  customerName: string | null;
-  itemCount: number;
-};
+export async function listPosCatalogItems(
+  outletId: string,
+  options?: {
+    categoryId?: string;
+    brandId?: string;
+    modelId?: string;
+    search?: string;
+  },
+  executor: DbExecutor = db,
+): Promise<PosCatalogItemDTO[]> {
+  const filters = [
+    eq(catalogItems.type, "RETAIL"),
+    eq(catalogItems.status, "ACTIVE"),
+  ];
+  if (options?.categoryId)
+    filters.push(eq(catalogItems.categoryId, options.categoryId));
+  if (options?.brandId) filters.push(eq(catalogItems.brandId, options.brandId));
+  if (options?.modelId) filters.push(eq(catalogItems.modelId, options.modelId));
+  if (options?.search?.trim()) {
+    const pattern = `%${options.search.trim()}%`;
+    filters.push(
+      or(
+        ilike(catalogItems.name, pattern),
+        ilike(catalogItems.sku, pattern),
+        ilike(catalogItems.barcode, pattern),
+        ilike(brands.name, pattern),
+        ilike(models.name, pattern),
+      )!,
+    );
+  }
 
-export type SaleReceiptDTO = {
-  sale: Sale;
-  shop: {
-    shopName: string;
-    registrationNo: string | null;
-    phone: string | null;
-    receiptHeader: string | null;
-    receiptFooter: string | null;
-  };
-  outlet: {
-    id: string;
-    name: string;
-    address: string | null;
-    phone: string | null;
-    receiptHeader: string | null;
-    receiptFooter: string | null;
-  };
-  staffName: string;
-  customer: {
-    name: string;
-    phone: string;
-  } | null;
-  items: SaleItem[];
-};
+  const rows = await executor
+    .select({
+      id: catalogItems.id,
+      name: catalogItems.name,
+      type: catalogItems.type,
+      sku: catalogItems.sku,
+      barcode: catalogItems.barcode,
+      categoryId: catalogItems.categoryId,
+      brandId: catalogItems.brandId,
+      modelId: catalogItems.modelId,
+      categoryName: categories.name,
+      brandName: brands.name,
+      modelName: models.name,
+      sellPrice: catalogItems.sellPrice,
+      trackStock: catalogItems.trackStock,
+      trackSerial: catalogItems.trackSerial,
+      quantity: outletStock.quantity,
+    })
+    .from(catalogItems)
+    .leftJoin(categories, eq(catalogItems.categoryId, categories.id))
+    .leftJoin(brands, eq(catalogItems.brandId, brands.id))
+    .leftJoin(models, eq(catalogItems.modelId, models.id))
+    .leftJoin(
+      outletStock,
+      and(
+        eq(outletStock.catalogItemId, catalogItems.id),
+        eq(outletStock.outletId, outletId),
+      ),
+    )
+    .where(and(...filters))
+    .orderBy(asc(catalogItems.name));
+
+  return rows.map((row) => ({ ...row, type: "RETAIL", quantity: row.quantity ?? 0 }));
+}
+
+export async function findPosCatalogItemByCode(
+  outletId: string,
+  code: string,
+  executor: DbExecutor = db,
+): Promise<PosCatalogItemDTO | null> {
+  const trimmed = code.trim();
+  if (!trimmed) return null;
+  const [row] = await executor
+    .select({
+      id: catalogItems.id,
+      name: catalogItems.name,
+      type: catalogItems.type,
+      sku: catalogItems.sku,
+      barcode: catalogItems.barcode,
+      categoryId: catalogItems.categoryId,
+      brandId: catalogItems.brandId,
+      modelId: catalogItems.modelId,
+      categoryName: categories.name,
+      brandName: brands.name,
+      modelName: models.name,
+      sellPrice: catalogItems.sellPrice,
+      trackStock: catalogItems.trackStock,
+      trackSerial: catalogItems.trackSerial,
+      quantity: outletStock.quantity,
+    })
+    .from(catalogItems)
+    .leftJoin(categories, eq(catalogItems.categoryId, categories.id))
+    .leftJoin(brands, eq(catalogItems.brandId, brands.id))
+    .leftJoin(models, eq(catalogItems.modelId, models.id))
+    .leftJoin(
+      outletStock,
+      and(
+        eq(outletStock.catalogItemId, catalogItems.id),
+        eq(outletStock.outletId, outletId),
+      ),
+    )
+    .where(
+      and(
+        eq(catalogItems.type, "RETAIL"),
+        eq(catalogItems.status, "ACTIVE"),
+        or(
+          eq(catalogItems.barcode, trimmed),
+          eq(catalogItems.sku, trimmed),
+        ),
+      ),
+    )
+    .limit(1);
+  if (!row) return null;
+  return { ...row, type: "RETAIL", quantity: row.quantity ?? 0 };
+}
+
+export async function listPosAvailableSerializedUnits(
+  catalogItemId: string,
+  outletId: string,
+  executor: DbExecutor = db,
+): Promise<PosSerializedUnitDTO[]> {
+  const rows = await executor
+    .select({
+      id: serializedUnits.id,
+      imeiOrSerial: serializedUnits.imeiOrSerial,
+      condition: serializedUnits.condition,
+      sellPrice: serializedUnits.sellPrice,
+    })
+    .from(serializedUnits)
+    .innerJoin(
+      catalogItems,
+      and(
+        eq(serializedUnits.catalogItemId, catalogItems.id),
+        eq(catalogItems.type, "RETAIL"),
+        eq(catalogItems.trackSerial, true),
+        eq(catalogItems.status, "ACTIVE"),
+      ),
+    )
+    .where(
+      and(
+        eq(serializedUnits.catalogItemId, catalogItemId),
+        eq(serializedUnits.outletId, outletId),
+        eq(serializedUnits.status, "IN_STOCK"),
+      ),
+    )
+    .orderBy(asc(serializedUnits.imeiOrSerial));
+  return rows;
+}
 
 function toCents(amount: string | number): number {
   const num = typeof amount === "number" ? amount : Number(amount);
@@ -197,9 +323,7 @@ export async function createSale(params: {
           catalogItemId: null,
           serializedUnitId: null,
           repairTicketId: ticket.id,
-          description:
-            line.description ??
-            `Repair ${ticket.ticketNo} — ${brandName} ${modelName}`,
+          description: `Repair ${ticket.ticketNo} — ${brandName} ${modelName}`,
           quantity: 1,
           unitPriceCents: ticketPriceCents,
           lineTotalCents: ticketPriceCents,
@@ -220,6 +344,9 @@ export async function createSale(params: {
 
       if (!catalogItem || catalogItem.status !== "ACTIVE") {
         throw new Error("One or more selected products are unavailable");
+      }
+      if (catalogItem.type !== "RETAIL") {
+        throw new Error(`"${catalogItem.name}" is not a retail POS item`);
       }
 
       if (catalogItem.trackSerial) {
@@ -249,17 +376,14 @@ export async function createSale(params: {
           .set({ status: "SOLD", soldAt: new Date() })
           .where(eq(serializedUnits.id, unit.id));
 
-        const resolvedUnitPrice =
-          line.unitPrice ?? unit.sellPrice ?? catalogItem.sellPrice;
+        const resolvedUnitPrice = unit.sellPrice ?? catalogItem.sellPrice;
         const unitPriceCents = toCents(resolvedUnitPrice);
 
         preparedLines.push({
           catalogItemId: catalogItem.id,
           serializedUnitId: unit.id,
           repairTicketId: null,
-          description:
-            line.description ??
-            `${catalogItem.name} (IMEI/SN: ${unit.imeiOrSerial})`,
+          description: `${catalogItem.name} (IMEI/SN: ${unit.imeiOrSerial})`,
           quantity: 1,
           unitPriceCents,
           lineTotalCents: unitPriceCents,
@@ -270,14 +394,20 @@ export async function createSale(params: {
         continue;
       }
 
-      const unitPriceCents = toCents(line.unitPrice ?? catalogItem.sellPrice);
+      if (line.serializedUnitId) {
+        throw new Error(
+          `Select an IMEI/serial-tracked product for unit "${line.serializedUnitId}"`,
+        );
+      }
+
+      const unitPriceCents = toCents(catalogItem.sellPrice);
       const lineTotalCents = unitPriceCents * line.quantity;
 
       preparedLines.push({
         catalogItemId: catalogItem.id,
         serializedUnitId: null,
         repairTicketId: null,
-        description: line.description ?? catalogItem.name,
+        description: catalogItem.name,
         quantity: line.quantity,
         unitPriceCents,
         lineTotalCents,
@@ -293,6 +423,9 @@ export async function createSale(params: {
 
     if (discountCents > subtotalCents) {
       throw new Error("Discount amount cannot exceed subtotal");
+    }
+    if (discountCents > 0 && !discountApprovedById) {
+      throw new Error("Manager approval is required for discounts");
     }
 
     const totalCents = subtotalCents - discountCents;
@@ -350,6 +483,7 @@ export async function createSale(params: {
 
 export async function voidSale(params: {
   saleId: string;
+  outletId: string;
   staffId: string;
   voidApprovedById: string;
 }): Promise<Sale> {
@@ -357,7 +491,7 @@ export async function voidSale(params: {
     const [sale] = await tx
       .select()
       .from(sales)
-      .where(eq(sales.id, params.saleId))
+      .where(and(eq(sales.id, params.saleId), eq(sales.outletId, params.outletId)))
       .for("update");
 
     if (!sale) {
@@ -508,6 +642,7 @@ export async function listSales(
 
 export async function getSaleReceipt(
   saleId: string,
+  outletId: string,
   executor: DbExecutor = db,
 ): Promise<SaleReceiptDTO | null> {
   const [header] = await executor
@@ -522,7 +657,7 @@ export async function getSaleReceipt(
     .innerJoin(outlets, eq(sales.outletId, outlets.id))
     .innerJoin(users, eq(sales.staffId, users.id))
     .leftJoin(customers, eq(sales.customerId, customers.id))
-    .where(eq(sales.id, saleId))
+    .where(and(eq(sales.id, saleId), eq(sales.outletId, outletId)))
     .limit(1);
 
   if (!header) return null;

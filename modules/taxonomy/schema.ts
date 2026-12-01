@@ -2,8 +2,10 @@ import { z } from "zod";
 import {
   categoryScopeEnum,
   taxonomyStatusEnum,
+  type Brand,
   type Category,
   type CategoryScope as CategoryScopeRow,
+  type Model,
 } from "@/db/schema/taxonomy";
 
 export const taxonomyStatusSchema = z.enum(taxonomyStatusEnum.enumValues);
@@ -11,6 +13,14 @@ export const categoryScopeSchema = z.enum(categoryScopeEnum.enumValues);
 
 export type TaxonomyStatus = Category["status"];
 export type TaxonomyScope = CategoryScopeRow["scope"];
+export type CategoryWithScopes = Category & {
+  scopes: TaxonomyScope[];
+};
+export type TaxonomyTreeNode = CategoryWithScopes & {
+  brands: (Brand & {
+    models: Model[];
+  })[];
+};
 
 const slugSchema = z
   .string()

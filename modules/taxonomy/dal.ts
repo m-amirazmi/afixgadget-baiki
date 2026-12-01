@@ -12,7 +12,9 @@ import {
   type Model,
 } from "@/db/schema";
 import type {
+  CategoryWithScopes,
   TaxonomyScope,
+  TaxonomyTreeNode,
   UpsertBrandInput,
   UpsertCategoryInput,
   UpsertModelInput,
@@ -20,16 +22,6 @@ import type {
 
 export type DbExecutor =
   typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
-
-export type CategoryWithScopes = Category & {
-  scopes: TaxonomyScope[];
-};
-
-export type TaxonomyTreeNode = CategoryWithScopes & {
-  brands: (Brand & {
-    models: Model[];
-  })[];
-};
 
 export async function listCategories(
   options?: {

@@ -10,6 +10,7 @@ import {
   customers,
   models,
   outlets,
+  outletStock,
   repairAttachments,
   repairIssueOptions,
   repairStatusLogs,
@@ -22,7 +23,6 @@ import {
   type Customer,
   type RepairAttachment,
   type RepairIssueOption,
-  type RepairStatusLog,
   type RepairTicket,
   type RepairTicketItem,
 } from "@/db/schema";
@@ -37,36 +37,46 @@ import type {
   SaveRepairIssueOptionInput,
   UpdateRepairIssueOptionStatusInput,
   UpsertCustomerInput,
+  RepairTicketDetailDTO,
+  RepairTicketSummaryDTO,
+  RepairWorkbenchSerializedUnitDTO,
+  RepairWorkbenchCatalogItemDTO,
 } from "./schema";
 
 export type DbExecutor =
   typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
 
-export type RepairTicketSummaryDTO = RepairTicket & {
-  customerName: string;
-  customerPhone: string;
-  brandName: string;
-  modelName: string;
-  outletName: string;
-  assignedTechnicianName: string | null;
-  billedTotal: string;
-};
-
-export type RepairTicketDetailDTO = RepairTicketSummaryDTO & {
-  categoryName: string;
-  createdByName: string;
-  selectedIssues: { id: string; label: string }[];
-  items: (RepairTicketItem & {
-    itemType: "RETAIL" | "PART" | "SERVICE";
-    addedByName: string;
-  })[];
-  attachments: RepairAttachment[];
-  statusLogs: (RepairStatusLog & {
-    changedByName: string;
-  })[];
-};
-
 export type RepairIssueOptionSettingsDTO = RepairIssueOption;
+
+function assertTicketWorkAccess(
+  ticket: RepairTicket,
+  outletId: string,
+  assignedTechnicianId?: string,
+) {
+  if (ticket.outletId !== outletId) {
+    throw new Error("Repair ticket not found");
+  }
+  if (
+    assignedTechnicianId &&
+    ticket.assignedTechnicianId !== assignedTechnicianId
+  ) {
+    throw new Error("This repair ticket is assigned to another technician");
+  }
+  if (ticket.status === "COMPLETED" || ticket.status === "CANCELLED") {
+    throw new Error("Cannot modify a closed repair ticket");
+  }
+}
+
+const REPAIR_STATUS_TRANSITIONS: Record<RepairStatus, readonly RepairStatus[]> =
+  {
+    INTAKE: ["DIAGNOSING", "CANCELLED"],
+    DIAGNOSING: ["WAITING_PARTS", "IN_PROGRESS", "CANCELLED"],
+    WAITING_PARTS: ["IN_PROGRESS", "CANCELLED"],
+    IN_PROGRESS: ["WAITING_PARTS", "READY", "CANCELLED"],
+    READY: ["IN_PROGRESS", "CANCELLED"],
+    COMPLETED: [],
+    CANCELLED: [],
+  };
 
 function toCents(amount: string | number): number {
   const num = typeof amount === "number" ? amount : Number(amount);
@@ -276,6 +286,26 @@ export async function createRepairTicket(
       throw new Error("Selected issue choices are invalid for this device.");
     }
 
+    let assignedTechnicianId: string | null = null;
+    if (input.assignedTechnicianId) {
+      const [technician] = await tx
+        .select({ id: users.id })
+        .from(users)
+        .where(
+          and(
+            eq(users.id, input.assignedTechnicianId),
+            eq(users.outletId, outletId),
+            eq(users.role, "TECHNICIAN"),
+            eq(users.status, "ACTIVE"),
+          ),
+        )
+        .limit(1);
+      if (!technician) {
+        throw new Error("Selected technician is invalid or inactive");
+      }
+      assignedTechnicianId = technician.id;
+    }
+
     const issueOptionsById = new Map(
       issueOptions.map((option) => [option.id, option]),
     );
@@ -310,7 +340,7 @@ export async function createRepairTicket(
         reportedIssue: input.reportedIssue,
         estimatedPrice: input.estimatedPrice,
         status: "INTAKE",
-        assignedTechnicianId: input.assignedTechnicianId ?? null,
+        assignedTechnicianId,
         createdById: staffId,
         tncSnapshot: settings.tncContent,
         customerSignature: input.customerSignature ?? null,
@@ -356,12 +386,20 @@ export async function assignRepairTechnician(
   ticketId: string,
   technicianId: string,
   actorStaffId: string,
+  outletId: string,
+  claim = false,
 ): Promise<void> {
   await db.transaction(async (tx) => {
     const [ticket] = await tx
       .select()
       .from(repairTickets)
-      .where(eq(repairTickets.id, ticketId))
+      .where(
+        and(
+          eq(repairTickets.id, ticketId),
+          eq(repairTickets.outletId, outletId),
+        ),
+      )
+      .for("update")
       .limit(1);
 
     if (!ticket) {
@@ -371,11 +409,21 @@ export async function assignRepairTechnician(
     if (ticket.status === "COMPLETED" || ticket.status === "CANCELLED") {
       throw new Error("Cannot reassign a closed repair ticket");
     }
+    if (claim && (ticket.status !== "INTAKE" || ticket.assignedTechnicianId)) {
+      throw new Error("This ticket is no longer available to claim");
+    }
 
     const [tech] = await tx
       .select({ id: users.id, name: users.name })
       .from(users)
-      .where(and(eq(users.id, technicianId), eq(users.status, "ACTIVE")))
+      .where(
+        and(
+          eq(users.id, technicianId),
+          eq(users.outletId, outletId),
+          eq(users.role, "TECHNICIAN"),
+          eq(users.status, "ACTIVE"),
+        ),
+      )
       .limit(1);
 
     if (!tech) {
@@ -400,20 +448,37 @@ export async function assignRepairTechnician(
 export async function updateRepairStatus(
   input: UpdateRepairStatusInput,
   staffId: string,
+  outletId: string,
+  assignedTechnicianId?: string,
 ): Promise<RepairTicket> {
   return db.transaction(async (tx) => {
     const [ticket] = await tx
       .select()
       .from(repairTickets)
-      .where(eq(repairTickets.id, input.ticketId))
+      .where(
+        and(
+          eq(repairTickets.id, input.ticketId),
+          eq(repairTickets.outletId, outletId),
+        ),
+      )
       .for("update");
 
     if (!ticket) {
       throw new Error("Repair ticket not found");
     }
 
-    if (ticket.status === "COMPLETED" || ticket.status === "CANCELLED") {
-      throw new Error(`Ticket is already ${ticket.status}`);
+    assertTicketWorkAccess(ticket, outletId, assignedTechnicianId);
+    const savingNotesWithoutTransition =
+      input.toStatus === ticket.status && input.technicianNotes !== undefined;
+    if (
+      !savingNotesWithoutTransition &&
+      !REPAIR_STATUS_TRANSITIONS[ticket.status].includes(input.toStatus)
+    ) {
+      throw new Error(
+        input.toStatus === "COMPLETED"
+          ? "Repair tickets are completed at POS checkout"
+          : `Cannot move a ${ticket.status} ticket to ${input.toStatus}`,
+      );
     }
 
     if (input.toStatus === "CANCELLED") {
@@ -483,21 +548,26 @@ export async function updateRepairStatus(
 export async function addRepairTicketItem(
   input: AddRepairTicketItemInput,
   staffId: string,
+  outletId: string,
+  assignedTechnicianId?: string,
 ): Promise<RepairTicketItem> {
   return db.transaction(async (tx) => {
     const [ticket] = await tx
       .select()
       .from(repairTickets)
-      .where(eq(repairTickets.id, input.ticketId))
+      .where(
+        and(
+          eq(repairTickets.id, input.ticketId),
+          eq(repairTickets.outletId, outletId),
+        ),
+      )
       .for("update");
 
     if (!ticket) {
       throw new Error("Repair ticket not found");
     }
 
-    if (ticket.status === "COMPLETED" || ticket.status === "CANCELLED") {
-      throw new Error("Cannot add parts or labor to a closed repair ticket");
-    }
+    assertTicketWorkAccess(ticket, outletId, assignedTechnicianId);
 
     const [catalogItem] = await tx
       .select()
@@ -505,8 +575,12 @@ export async function addRepairTicketItem(
       .where(eq(catalogItems.id, input.catalogItemId))
       .limit(1);
 
-    if (!catalogItem || catalogItem.status !== "ACTIVE") {
-      throw new Error("Selected catalog item is unavailable");
+    if (
+      !catalogItem ||
+      catalogItem.status !== "ACTIVE" ||
+      (catalogItem.type !== "PART" && catalogItem.type !== "SERVICE")
+    ) {
+      throw new Error("Selected repair part or service is unavailable");
     }
 
     let unitPrice = input.unitPrice ?? catalogItem.sellPrice;
@@ -582,21 +656,26 @@ export async function removeRepairTicketItem(
   ticketId: string,
   itemId: string,
   staffId: string,
+  outletId: string,
+  assignedTechnicianId?: string,
 ): Promise<void> {
   await db.transaction(async (tx) => {
     const [ticket] = await tx
       .select()
       .from(repairTickets)
-      .where(eq(repairTickets.id, ticketId))
+      .where(
+        and(
+          eq(repairTickets.id, ticketId),
+          eq(repairTickets.outletId, outletId),
+        ),
+      )
       .for("update");
 
     if (!ticket) {
       throw new Error("Repair ticket not found");
     }
 
-    if (ticket.status === "COMPLETED" || ticket.status === "CANCELLED") {
-      throw new Error("Cannot modify items on a closed repair ticket");
-    }
+    assertTicketWorkAccess(ticket, outletId, assignedTechnicianId);
 
     const [row] = await tx
       .select({
@@ -648,32 +727,199 @@ export async function removeRepairTicketItem(
 export async function addRepairAttachment(
   input: AddRepairAttachmentInput,
   staffId: string,
-  executor: DbExecutor = db,
+  outletId: string,
+  assignedTechnicianId?: string,
 ): Promise<RepairAttachment> {
-  const [created] = await executor
-    .insert(repairAttachments)
-    .values({
-      repairTicketId: input.ticketId,
-      stage: input.stage,
-      objectKey: input.objectKey,
-      caption: input.caption ?? null,
-      uploadedById: staffId,
-    })
-    .returning();
+  return db.transaction(async (tx) => {
+    const [ticket] = await tx
+      .select()
+      .from(repairTickets)
+      .where(
+        and(
+          eq(repairTickets.id, input.ticketId),
+          eq(repairTickets.outletId, outletId),
+        ),
+      )
+      .for("update");
 
-  return created;
+    if (!ticket) {
+      throw new Error("Repair ticket not found");
+    }
+    assertTicketWorkAccess(ticket, outletId, assignedTechnicianId);
+
+    const expectedPrefix = `repairs/${ticket.id}/${input.stage
+      .toLowerCase()
+      .replace(/_/g, "-")}-`;
+    if (
+      !input.objectKey.startsWith(expectedPrefix) ||
+      !input.objectKey.endsWith(".webp")
+    ) {
+      throw new Error("Repair photo key does not match the ticket and stage");
+    }
+
+    const [created] = await tx
+      .insert(repairAttachments)
+      .values({
+        repairTicketId: input.ticketId,
+        stage: input.stage,
+        objectKey: input.objectKey,
+        caption: input.caption ?? null,
+        uploadedById: staffId,
+      })
+      .returning();
+
+    return created;
+  });
 }
 
 export async function deleteRepairAttachment(
   attachmentId: string,
-  executor: DbExecutor = db,
+  outletId: string,
+  assignedTechnicianId?: string,
 ): Promise<string | null> {
-  const [deleted] = await executor
-    .delete(repairAttachments)
-    .where(eq(repairAttachments.id, attachmentId))
-    .returning({ objectKey: repairAttachments.objectKey });
+  const filters = [
+    eq(repairAttachments.id, attachmentId),
+    eq(repairTickets.outletId, outletId),
+  ];
+  if (assignedTechnicianId) {
+    filters.push(eq(repairTickets.assignedTechnicianId, assignedTechnicianId));
+  }
+  const [attachment] = await db
+    .select({ objectKey: repairAttachments.objectKey })
+    .from(repairAttachments)
+    .innerJoin(
+      repairTickets,
+      eq(repairAttachments.repairTicketId, repairTickets.id),
+    )
+    .where(and(...filters))
+    .limit(1);
+  return attachment?.objectKey ?? null;
+}
 
-  return deleted?.objectKey ?? null;
+export async function removeRepairAttachment(
+  attachmentId: string,
+  outletId: string,
+  assignedTechnicianId?: string,
+): Promise<void> {
+  const ticketFilters = [eq(repairTickets.outletId, outletId)];
+  if (assignedTechnicianId) {
+    ticketFilters.push(
+      eq(repairTickets.assignedTechnicianId, assignedTechnicianId),
+    );
+  }
+  const [deleted] = await db
+    .delete(repairAttachments)
+    .where(
+      and(
+        eq(repairAttachments.id, attachmentId),
+        inArray(
+          repairAttachments.repairTicketId,
+          db
+            .select({ id: repairTickets.id })
+            .from(repairTickets)
+            .where(and(...ticketFilters)),
+        ),
+      ),
+    )
+    .returning({ id: repairAttachments.id });
+
+  if (!deleted) {
+    throw new Error("Repair photo not found");
+  }
+}
+
+export async function listRepairWorkbenchCatalog(
+  outletId: string,
+  executor: DbExecutor = db,
+): Promise<RepairWorkbenchCatalogItemDTO[]> {
+  const rows = await executor
+    .select({
+      id: catalogItems.id,
+      name: catalogItems.name,
+      type: catalogItems.type,
+      sellPrice: catalogItems.sellPrice,
+      trackStock: catalogItems.trackStock,
+      trackSerial: catalogItems.trackSerial,
+      quantity: outletStock.quantity,
+    })
+    .from(catalogItems)
+    .leftJoin(
+      outletStock,
+      and(
+        eq(outletStock.catalogItemId, catalogItems.id),
+        eq(outletStock.outletId, outletId),
+      ),
+    )
+    .where(
+      and(
+        eq(catalogItems.status, "ACTIVE"),
+        inArray(catalogItems.type, ["PART", "SERVICE"]),
+      ),
+    )
+    .orderBy(asc(catalogItems.name));
+
+  return rows.flatMap((row) =>
+    row.type === "PART" || row.type === "SERVICE"
+      ? [{ ...row, type: row.type, quantity: row.quantity ?? 0 }]
+      : [],
+  );
+}
+
+export async function listRepairWorkbenchSerializedUnits(
+  catalogItemId: string,
+  outletId: string,
+  executor: DbExecutor = db,
+): Promise<RepairWorkbenchSerializedUnitDTO[]> {
+  const [item] = await executor
+    .select({ id: catalogItems.id })
+    .from(catalogItems)
+    .where(
+      and(
+        eq(catalogItems.id, catalogItemId),
+        eq(catalogItems.status, "ACTIVE"),
+        eq(catalogItems.type, "PART"),
+        eq(catalogItems.trackSerial, true),
+      ),
+    )
+    .limit(1);
+  if (!item) throw new Error("Selected serialized part is unavailable");
+
+  return executor
+    .select({
+      id: serializedUnits.id,
+      imeiOrSerial: serializedUnits.imeiOrSerial,
+      sellPrice: serializedUnits.sellPrice,
+    })
+    .from(serializedUnits)
+    .where(
+      and(
+        eq(serializedUnits.catalogItemId, item.id),
+        eq(serializedUnits.outletId, outletId),
+        eq(serializedUnits.status, "IN_STOCK"),
+      ),
+    )
+    .orderBy(desc(serializedUnits.createdAt));
+}
+
+export async function getRepairTicketWorkAccess(
+  ticketId: string,
+  outletId: string,
+): Promise<Pick<RepairTicket, "id" | "status" | "assignedTechnicianId"> | null> {
+  const [ticket] = await db
+    .select({
+      id: repairTickets.id,
+      status: repairTickets.status,
+      assignedTechnicianId: repairTickets.assignedTechnicianId,
+    })
+    .from(repairTickets)
+    .where(
+      and(
+        eq(repairTickets.id, ticketId),
+        eq(repairTickets.outletId, outletId),
+      ),
+    )
+    .limit(1);
+  return ticket ?? null;
 }
 
 export async function listRepairTickets(
@@ -766,6 +1012,7 @@ export async function listRepairTickets(
 
 export async function getRepairTicketDetail(
   ticketId: string,
+  outletId: string,
   executor: DbExecutor = db,
 ): Promise<RepairTicketDetailDTO | null> {
   const [header] = await executor
@@ -784,7 +1031,12 @@ export async function getRepairTicketDetail(
     .innerJoin(brands, eq(models.brandId, brands.id))
     .innerJoin(categories, eq(brands.categoryId, categories.id))
     .innerJoin(outlets, eq(repairTickets.outletId, outlets.id))
-    .where(eq(repairTickets.id, ticketId))
+    .where(
+      and(
+        eq(repairTickets.id, ticketId),
+        eq(repairTickets.outletId, outletId),
+      ),
+    )
     .limit(1);
 
   if (!header) return null;
@@ -805,6 +1057,7 @@ export async function getRepairTicketDetail(
         item: repairTicketItems,
         itemType: catalogItems.type,
         addedByName: users.name,
+        serializedUnitImeiOrSerial: serializedUnits.imeiOrSerial,
       })
       .from(repairTicketItems)
       .innerJoin(
@@ -812,6 +1065,10 @@ export async function getRepairTicketDetail(
         eq(repairTicketItems.catalogItemId, catalogItems.id),
       )
       .innerJoin(users, eq(repairTicketItems.addedById, users.id))
+      .leftJoin(
+        serializedUnits,
+        eq(repairTicketItems.serializedUnitId, serializedUnits.id),
+      )
       .where(eq(repairTicketItems.repairTicketId, ticketId))
       .orderBy(asc(repairTicketItems.createdAt)),
     executor
@@ -840,6 +1097,7 @@ export async function getRepairTicketDetail(
     ...r.item,
     itemType: r.itemType,
     addedByName: r.addedByName,
+    serializedUnitImeiOrSerial: r.serializedUnitImeiOrSerial,
   }));
 
   const billedCents = items.reduce(

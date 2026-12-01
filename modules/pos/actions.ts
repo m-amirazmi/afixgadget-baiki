@@ -5,23 +5,106 @@ import { z } from "zod";
 import type { Sale } from "@/db/schema";
 import { requireCounterSession } from "@/modules/auth/guards";
 import { verifyManagerOverridePin } from "@/modules/auth/pin";
-import {
-  listRepairTickets,
-  type RepairTicketSummaryDTO,
-} from "@/modules/repair/dal";
+import { listRepairTickets } from "@/modules/repair/dal";
 import {
   createSale,
+  findPosCatalogItemByCode,
   getSaleReceipt,
+  listPosAvailableSerializedUnits,
+  listPosCatalogItems,
   listSales,
   voidSale,
-  type SaleReceiptDTO,
-  type SaleSummaryDTO,
 } from "./dal";
-import { createSaleSchema, voidSaleSchema, type SaleStatus } from "./schema";
+import {
+  createSaleSchema,
+  voidSaleSchema,
+  type ActionResult,
+  type PosCatalogItemDTO,
+  type PosReadyRepairDTO,
+  type PosSerializedUnitDTO,
+  type SaleReceiptDTO,
+  type SaleStatus,
+  type SaleSummaryDTO,
+} from "./schema";
 
-export type ActionResult<T = void> =
-  | { ok: true; data: T }
-  | { ok: false; error: string; fieldErrors?: Record<string, string[]> };
+export type { ActionResult } from "./schema";
+
+export async function listPosCatalogItemsAction(options?: {
+  categoryId?: string;
+  brandId?: string;
+  modelId?: string;
+  search?: string;
+}): Promise<ActionResult<PosCatalogItemDTO[]>> {
+  try {
+    const session = await requireCounterSession();
+    const parsed = z
+      .object({
+        categoryId: z.uuid().optional(),
+        brandId: z.uuid().optional(),
+        modelId: z.uuid().optional(),
+        search: z.string().trim().max(80).optional(),
+      })
+      .safeParse(options ?? {});
+    if (!parsed.success)
+      return {
+        ok: false,
+        error: "Invalid catalog filter",
+        fieldErrors: z.flattenError(parsed.error).fieldErrors,
+      };
+    const rows = await listPosCatalogItems(
+      session.outlet.id,
+      parsed.data,
+    );
+    return { ok: true, data: rows };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : "Failed to load POS catalog",
+    };
+  }
+}
+
+export async function findPosItemByCodeAction(
+  code: string,
+): Promise<ActionResult<PosCatalogItemDTO | null>> {
+  try {
+    const session = await requireCounterSession();
+    const parsed = z.string().trim().min(1).max(80).safeParse(code);
+    if (!parsed.success) return { ok: false, error: "Invalid barcode or SKU" };
+    const item = await findPosCatalogItemByCode(
+      session.outlet.id,
+      parsed.data,
+    );
+    return { ok: true, data: item };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : "Barcode lookup failed",
+    };
+  }
+}
+
+export async function listPosSerializedUnitsAction(
+  catalogItemId: string,
+): Promise<ActionResult<PosSerializedUnitDTO[]>> {
+  try {
+    const session = await requireCounterSession();
+    const parsed = z.uuid().safeParse(catalogItemId);
+    if (!parsed.success)
+      return { ok: false, error: "Invalid catalog item ID" };
+    const units = await listPosAvailableSerializedUnits(
+      parsed.data,
+      session.outlet.id,
+    );
+    return { ok: true, data: units };
+  } catch (err) {
+    return {
+      ok: false,
+      error:
+        err instanceof Error ? err.message : "Failed to load available units",
+    };
+  }
+}
 
 export async function createSaleAction(
   raw: unknown,
@@ -92,6 +175,7 @@ export async function voidSaleAction(
 
     const voided = await voidSale({
       saleId: parsed.data.saleId,
+      outletId: session.outlet.id,
       staffId: session.staff.id,
       voidApprovedById: manager.id,
     });
@@ -109,16 +193,27 @@ export async function voidSaleAction(
 }
 
 export async function listSalesAction(options?: {
-  allOutlets?: boolean;
   status?: SaleStatus;
   limit?: number;
 }): Promise<ActionResult<SaleSummaryDTO[]>> {
   try {
     const session = await requireCounterSession();
+    const parsed = z
+      .object({
+        status: z.enum(["COMPLETED", "VOIDED"]).optional(),
+        limit: z.coerce.number().int().min(1).max(100).default(30),
+      })
+      .safeParse(options ?? {});
+    if (!parsed.success)
+      return {
+        ok: false,
+        error: "Invalid sales history filters",
+        fieldErrors: z.flattenError(parsed.error).fieldErrors,
+      };
     const rows = await listSales({
-      outletId: options?.allOutlets ? undefined : session.outlet.id,
-      status: options?.status,
-      limit: options?.limit,
+      outletId: session.outlet.id,
+      status: parsed.data.status,
+      limit: parsed.data.limit,
     });
     return { ok: true, data: rows };
   } catch (err) {
@@ -134,8 +229,11 @@ export async function getSaleReceiptAction(
   saleId: string,
 ): Promise<ActionResult<SaleReceiptDTO | null>> {
   try {
-    await requireCounterSession();
-    const receipt = await getSaleReceipt(saleId);
+    const session = await requireCounterSession();
+    const parsed = z.uuid().safeParse(saleId);
+    if (!parsed.success)
+      return { ok: false, error: "Invalid receipt ID" };
+    const receipt = await getSaleReceipt(parsed.data, session.outlet.id);
     return { ok: true, data: receipt };
   } catch (err) {
     return {
@@ -146,7 +244,7 @@ export async function getSaleReceiptAction(
 }
 
 export async function listReadyRepairsForPosAction(): Promise<
-  ActionResult<RepairTicketSummaryDTO[]>
+  ActionResult<PosReadyRepairDTO[]>
 > {
   try {
     const session = await requireCounterSession();
@@ -154,7 +252,19 @@ export async function listReadyRepairsForPosAction(): Promise<
       outletId: session.outlet.id,
       statuses: ["READY"],
     });
-    return { ok: true, data: tickets };
+    return {
+      ok: true,
+      data: tickets.map((ticket) => ({
+        id: ticket.id,
+        ticketNo: ticket.ticketNo,
+        customerName: ticket.customerName,
+        customerPhone: ticket.customerPhone,
+        brandName: ticket.brandName,
+        modelName: ticket.modelName,
+        estimatedPrice: ticket.estimatedPrice,
+        billedTotal: ticket.billedTotal,
+      })),
+    };
   } catch (err) {
     return {
       ok: false,

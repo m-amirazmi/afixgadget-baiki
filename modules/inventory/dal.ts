@@ -16,47 +16,18 @@ import {
   type SerializedUnit,
 } from "@/db/schema";
 import type {
+  BranchStockLevel,
+  CatalogItemWithStockDTO,
   CatalogItemStatus,
   CatalogItemType,
   RegisterSerializedUnitInput,
+  StockMovementDTO,
   StockMovementType,
   UpsertCatalogItemInput,
 } from "./schema";
 
 export type DbExecutor =
   typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
-
-export type BranchStockLevel = {
-  outletId: string;
-  outletName: string;
-  isHq: boolean;
-  quantity: number;
-  minAlert: number;
-};
-
-export type CatalogItemWithStockDTO = CatalogItem & {
-  categoryName: string | null;
-  brandName: string | null;
-  modelName: string | null;
-  branchStocks: BranchStockLevel[];
-  totalStock: number;
-};
-
-export type StockMovementDTO = {
-  id: string;
-  catalogItemId: string;
-  itemName: string;
-  itemSku: string | null;
-  outletId: string;
-  outletName: string;
-  type: StockMovementType;
-  quantityDelta: number;
-  referenceId: string | null;
-  note: string | null;
-  staffId: string;
-  staffName: string;
-  createdAt: Date;
-};
 
 function isUniqueViolation(err: unknown): boolean {
   return (
@@ -188,7 +159,64 @@ export async function upsertCatalogItem(
     return await db.transaction(async (tx) => {
       let item: CatalogItem;
 
+      if (input.brandId && !input.categoryId)
+        throw new Error("Choose the brand's category before saving");
+      if (input.modelId && !input.brandId)
+        throw new Error("Choose the model's brand before saving");
+      if (input.brandId) {
+        const [brand] = await tx
+          .select({ categoryId: brands.categoryId })
+          .from(brands)
+          .where(eq(brands.id, input.brandId))
+          .limit(1);
+        if (!brand || brand.categoryId !== input.categoryId)
+          throw new Error("Selected brand does not belong to this category");
+      }
+      if (input.modelId) {
+        const [model] = await tx
+          .select({ brandId: models.brandId })
+          .from(models)
+          .where(eq(models.id, input.modelId))
+          .limit(1);
+        if (!model || model.brandId !== input.brandId)
+          throw new Error("Selected model does not belong to this brand");
+      }
+
       if (input.id) {
+        const [existing] = await tx
+          .select()
+          .from(catalogItems)
+          .where(eq(catalogItems.id, input.id))
+          .for("update");
+        if (!existing) throw new Error("Catalog item not found");
+
+        if (
+          existing.trackSerial !== input.trackSerial ||
+          (existing.trackStock && !input.trackStock)
+        ) {
+          const [stockRows, [serializedUnit]] = await Promise.all([
+            tx
+              .select({ quantity: outletStock.quantity })
+              .from(outletStock)
+              .where(eq(outletStock.catalogItemId, existing.id)),
+            tx
+              .select({ id: serializedUnits.id })
+              .from(serializedUnits)
+              .where(eq(serializedUnits.catalogItemId, existing.id))
+              .limit(1),
+          ]);
+          const hasStock = stockRows.some((row) => row.quantity > 0);
+          if (
+            (existing.trackSerial !== input.trackSerial &&
+              (hasStock || serializedUnit)) ||
+            (!input.trackStock && (hasStock || serializedUnit))
+          ) {
+            throw new Error(
+              "Tracking settings cannot change while this item has stock or serialized-unit history",
+            );
+          }
+        }
+
         const [updated] = await tx
           .update(catalogItems)
           .set({
@@ -342,23 +370,41 @@ export async function transferStockBetweenOutlets(params: {
   note?: string | null;
 }): Promise<void> {
   await db.transaction(async (tx) => {
-    const [fromOutlet, toOutlet] = await Promise.all([
+    const [[item], [fromOutlet], [toOutlet]] = await Promise.all([
       tx
-        .select({ name: outlets.name })
+        .select({
+          name: catalogItems.name,
+          status: catalogItems.status,
+          trackSerial: catalogItems.trackSerial,
+        })
+        .from(catalogItems)
+        .where(eq(catalogItems.id, params.catalogItemId))
+        .limit(1),
+      tx
+        .select({ name: outlets.name, status: outlets.status })
         .from(outlets)
         .where(eq(outlets.id, params.fromOutletId))
         .limit(1),
       tx
-        .select({ name: outlets.name })
+        .select({ name: outlets.name, status: outlets.status })
         .from(outlets)
         .where(eq(outlets.id, params.toOutletId))
         .limit(1),
     ]);
 
-    if (!fromOutlet[0] || !toOutlet[0])
+    if (
+      !item ||
+      item.status !== "ACTIVE" ||
+      !fromOutlet ||
+      !toOutlet ||
+      fromOutlet.status !== "ACTIVE" ||
+      toOutlet.status !== "ACTIVE"
+    )
       throw new Error("Invalid source or destination outlet");
+    if (item.trackSerial)
+      throw new Error("Serialized units must be transferred individually");
 
-    const reasonPrefix = `Transfer ${fromOutlet[0].name} → ${toOutlet[0].name}`;
+    const reasonPrefix = `Transfer ${fromOutlet.name} → ${toOutlet.name}`;
     const fullNote = params.note
       ? `${reasonPrefix}: ${params.note}`
       : reasonPrefix;
@@ -403,6 +449,8 @@ export async function registerSerializedUnit(
         .limit(1);
 
       if (!item) throw new Error("Catalog item not found");
+      if (item.status !== "ACTIVE")
+        throw new Error("Inactive catalog items cannot receive serialized units");
 
       if (!item.trackSerial)
         throw new Error(

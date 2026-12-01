@@ -9,6 +9,62 @@ import {
   type SerializedUnit,
   type StockMovement,
 } from "@/db/schema/catalog";
+import type { Outlet } from "@/db/schema/shop";
+
+export type ActionResult<T = void> =
+  | { ok: true; data: T }
+  | { ok: false; error: string; fieldErrors?: Record<string, string[]> };
+
+export type BranchStockLevel = {
+  outletId: string;
+  outletName: string;
+  isHq: boolean;
+  quantity: number;
+  minAlert: number;
+};
+
+export type CatalogItemWithStockDTO = CatalogItem & {
+  categoryName: string | null;
+  brandName: string | null;
+  modelName: string | null;
+  branchStocks: BranchStockLevel[];
+  totalStock: number;
+};
+
+export type BarcodeCatalogLookupDTO = Pick<
+  CatalogItem,
+  | "id"
+  | "type"
+  | "name"
+  | "sku"
+  | "barcode"
+  | "status"
+  | "sellPrice"
+  | "trackStock"
+  | "trackSerial"
+>;
+
+export type StockMovementDTO = {
+  id: string;
+  catalogItemId: string;
+  itemName: string;
+  itemSku: string | null;
+  outletId: string;
+  outletName: string;
+  type: StockMovement["type"];
+  quantityDelta: number;
+  referenceId: string | null;
+  note: string | null;
+  staffId: string;
+  staffName: string;
+  createdAt: Date;
+};
+
+export type InventoryOutletOption = Pick<Outlet, "id" | "name" | "isHq">;
+export type InventorySerializedUnitDTO = Pick<
+  SerializedUnit,
+  "id" | "imeiOrSerial" | "condition" | "status" | "sellPrice" | "createdAt"
+>;
 
 export const catalogItemTypeSchema = z.enum(catalogItemTypeEnum.enumValues);
 export const catalogItemStatusSchema = z.enum(catalogItemStatusEnum.enumValues);

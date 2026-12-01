@@ -5,6 +5,8 @@ import {
   type RepairIssueOption,
   type RepairAttachment,
   type RepairTicket,
+  type RepairStatusLog,
+  type RepairTicketItem,
 } from "@/db/schema/repair";
 import { taxonomyStatusEnum } from "@/db/schema/taxonomy";
 import { moneySchema } from "@/modules/inventory/schema";
@@ -18,6 +20,111 @@ export const repairIssueOptionStatusSchema = z.enum(
 export type RepairStatus = RepairTicket["status"];
 export type AttachmentStage = RepairAttachment["stage"];
 export type RepairIssueOptionStatus = RepairIssueOption["status"];
+
+export type ActionResult<T = void> =
+  | { ok: true; data: T }
+  | { ok: false; error: string; fieldErrors?: Record<string, string[]> };
+
+export type RepairTicketSummaryDTO = RepairTicket & {
+  customerName: string;
+  customerPhone: string;
+  brandName: string;
+  modelName: string;
+  outletName: string;
+  assignedTechnicianName: string | null;
+  billedTotal: string;
+};
+
+export type RepairWorkbenchTicketDTO = {
+  id: string;
+  ticketNo: string;
+  status: RepairStatus;
+  createdAt: Date;
+  estimatedPrice: string;
+  assignedTechnicianId: string | null;
+  customerName: string;
+  customerPhone: string;
+  brandName: string;
+  modelName: string;
+  assignedTechnicianName: string | null;
+  billedTotal: string;
+};
+
+export type RepairTicketDetailDTO = RepairTicketSummaryDTO & {
+  categoryName: string;
+  createdByName: string;
+  selectedIssues: { id: string; label: string }[];
+  items: (RepairTicketItem & {
+    itemType: "RETAIL" | "PART" | "SERVICE";
+    addedByName: string;
+    serializedUnitImeiOrSerial: string | null;
+  })[];
+  attachments: RepairAttachment[];
+  statusLogs: (RepairStatusLog & {
+    changedByName: string;
+  })[];
+};
+
+export type RepairTicketWorkbenchDetailDTO = {
+  id: string;
+  ticketNo: string;
+  status: RepairStatus;
+  createdAt: Date;
+  assignedTechnicianId: string | null;
+  assignedTechnicianName: string | null;
+  customerName: string;
+  customerPhone: string;
+  categoryName: string;
+  brandName: string;
+  modelName: string;
+  deviceImeiOrSerial: string | null;
+  devicePasscode: string | null;
+  reportedIssue: string | null;
+  technicianNotes: string | null;
+  estimatedPrice: string;
+  billedTotal: string;
+  selectedIssues: { id: string; label: string }[];
+  items: {
+    id: string;
+    description: string;
+    quantity: number;
+    unitPrice: string;
+    itemType: "RETAIL" | "PART" | "SERVICE";
+    serializedUnitImeiOrSerial: string | null;
+  }[];
+  attachments: {
+    id: string;
+    stage: AttachmentStage;
+    objectKey: string;
+    caption: string | null;
+    createdAt: Date;
+  }[];
+  attachmentUrls: Record<string, string>;
+  statusLogs: {
+    id: string;
+    fromStatus: RepairStatus | null;
+    toStatus: RepairStatus;
+    note: string | null;
+    createdAt: Date;
+    changedByName: string;
+  }[];
+};
+
+export type RepairWorkbenchCatalogItemDTO = {
+  id: string;
+  name: string;
+  type: "PART" | "SERVICE";
+  sellPrice: string;
+  trackStock: boolean;
+  trackSerial: boolean;
+  quantity: number;
+};
+
+export type RepairWorkbenchSerializedUnitDTO = {
+  id: string;
+  imeiOrSerial: string;
+  sellPrice: string | null;
+};
 
 export type PublicRepairTrackerDTO = {
   ticketNo: string;
@@ -75,8 +182,13 @@ const repairObjectKeySchema = z
   .string()
   .trim()
   .refine(
-    (val) => val.startsWith("repairs/"),
-    "Attachment key must start with repairs/",
+    (val) =>
+      val.startsWith("repairs/") &&
+      !val.startsWith("/") &&
+      !val.includes("..") &&
+      !val.startsWith("http://") &&
+      !val.startsWith("https://"),
+    "Attachment key must be a safe relative path under repairs/",
   );
 
 export const upsertCustomerSchema = z.object({
