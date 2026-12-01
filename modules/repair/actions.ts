@@ -9,20 +9,26 @@ import type {
   RepairTicketItem,
 } from "@/db/schema";
 import { deleteObject } from "@/lib/storage";
-import { requireCounterSession } from "@/modules/auth/guards";
+import {
+  requireCounterSession,
+  requireRole,
+} from "@/modules/auth/guards";
 import {
   addRepairAttachment,
   addRepairTicketItem,
   assignRepairTechnician,
   createRepairTicket,
   deleteRepairAttachment,
-  findCustomerByPhone,
+  findCustomerIntakeDetailsByPhone,
   getRepairTicketByTrackingToken,
   getRepairTicketDetail,
+  listRepairIssueOptions,
   listRepairTickets,
   removeRepairTicketItem,
+  saveRepairIssueOption,
   updateRepairStatus,
-  type PublicRepairTrackerDTO,
+  updateRepairIssueOptionStatus,
+  type RepairIssueOptionSettingsDTO,
   type RepairTicketDetailDTO,
   type RepairTicketSummaryDTO,
 } from "./dal";
@@ -32,7 +38,10 @@ import {
   assignRepairTechnicianSchema,
   createRepairTicketSchema,
   removeRepairTicketItemSchema,
+  saveRepairIssueOptionSchema,
+  updateRepairIssueOptionStatusSchema,
   updateRepairStatusSchema,
+  type PublicRepairTrackerDTO,
   type RepairStatus,
 } from "./schema";
 
@@ -40,13 +49,110 @@ export type ActionResult<T = void> =
   | { ok: true; data: T }
   | { ok: false; error: string; fieldErrors?: Record<string, string[]> };
 
-export async function findCustomerByPhoneAction(
-  phone: string,
-): Promise<ActionResult<Customer | null>> {
+export async function getRepairIssueOptionsAction(): Promise<
+  ActionResult<RepairIssueOptionSettingsDTO[]>
+> {
   try {
     await requireCounterSession();
-    const customer = await findCustomerByPhone(phone);
-    return { ok: true, data: customer };
+    const options = await listRepairIssueOptions();
+    return { ok: true, data: options };
+  } catch (err) {
+    return {
+      ok: false,
+      error:
+        err instanceof Error ? err.message : "Failed to load repair issues",
+    };
+  }
+}
+
+export async function listRepairIssueOptionsForSettingsAction(): Promise<
+  ActionResult<RepairIssueOptionSettingsDTO[]>
+> {
+  try {
+    await requireRole(["OWNER"]);
+    const options = await listRepairIssueOptions({ includeInactive: true });
+    return { ok: true, data: options };
+  } catch (err) {
+    return {
+      ok: false,
+      error:
+        err instanceof Error ? err.message : "Failed to load repair issue options",
+    };
+  }
+}
+
+export async function saveRepairIssueOptionAction(
+  raw: unknown,
+): Promise<ActionResult<Awaited<ReturnType<typeof saveRepairIssueOption>>>> {
+  try {
+    await requireRole(["OWNER"]);
+    const parsed = saveRepairIssueOptionSchema.safeParse(raw);
+    if (!parsed.success) {
+      return {
+        ok: false,
+        error: "Invalid repair issue option",
+        fieldErrors: z.flattenError(parsed.error).fieldErrors,
+      };
+    }
+
+    const saved = await saveRepairIssueOption(parsed.data);
+    revalidatePath("/settings");
+    revalidatePath("/intake");
+    return { ok: true, data: saved };
+  } catch (err) {
+    return {
+      ok: false,
+      error:
+        err instanceof Error ? err.message : "Failed to save repair issue option",
+    };
+  }
+}
+
+export async function updateRepairIssueOptionStatusAction(
+  raw: unknown,
+): Promise<
+  ActionResult<
+    Awaited<ReturnType<typeof updateRepairIssueOptionStatus>>
+  >
+> {
+  try {
+    await requireRole(["OWNER"]);
+    const parsed = updateRepairIssueOptionStatusSchema.safeParse(raw);
+    if (!parsed.success) {
+      return {
+        ok: false,
+        error: "Invalid repair issue option status",
+        fieldErrors: z.flattenError(parsed.error).fieldErrors,
+      };
+    }
+
+    const updated = await updateRepairIssueOptionStatus(parsed.data);
+    revalidatePath("/settings");
+    revalidatePath("/intake");
+    return { ok: true, data: updated };
+  } catch (err) {
+    return {
+      ok: false,
+      error:
+        err instanceof Error
+          ? err.message
+          : "Failed to update repair issue option",
+    };
+  }
+}
+
+export async function findCustomerByPhoneAction(
+  phone: string,
+): Promise<
+  ActionResult<{
+    customer: Customer;
+    recentDevice: { categoryId: string; brandId: string; modelId: string } | null;
+  } | null>
+> {
+  try {
+    await requireCounterSession();
+    const customerDetails = await findCustomerIntakeDetailsByPhone(phone);
+    return { ok: true, data: customerDetails };
   } catch (err) {
     return {
       ok: false,

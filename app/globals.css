@@ -4,6 +4,11 @@
 
 @custom-variant dark (&:is(.dark *));
 
+.intake-terms-dialog::backdrop {
+  background: rgb(0 0 0 / 60%);
+  backdrop-filter: blur(6px);
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -222,4 +227,32 @@
 
 @utility afix-accent-bar {
   border-left: 3px solid #ffd100;
+}
+
+@media print {
+  @page {
+    size: 80mm auto;
+    margin: 2mm;
+  }
+
+  body * {
+    visibility: hidden !important;
+  }
+
+  #intake-thermal-receipt,
+  #intake-thermal-receipt * {
+    visibility: visible !important;
+  }
+
+  #intake-thermal-receipt {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 76mm;
+    color: #000;
+    background: #fff;
+    font-family: monospace;
+    font-size: 12px;
+    letter-spacing: normal;
+  }
 }

@@ -1,6 +1,7 @@
 import "server-only";
 
 import "dotenv/config";
+import { and, eq } from "drizzle-orm";
 import { hashPassword } from "better-auth/crypto";
 import { hashStaffPin } from "../modules/auth/pin-hash";
 import { db, client } from "./index";
@@ -9,8 +10,12 @@ import {
   brands,
   categories,
   categoryScopes,
+  customers,
   models,
   outlets,
+  repairIssueOptions,
+  repairStatusLogs,
+  repairTickets,
   shopSettings,
   users,
   type CategoryScope,
@@ -30,6 +35,18 @@ const DEFAULT_MALAYSIAN_TNC = `1. DATA BACKUP: Customers are responsible for bac
 3. SPARE PART WARRANTY: Replacement parts carry a 30-day warranty (90 days for premium grade screens/batteries) covering manufacturing defects only. Physical cracks, water ingress, tampered warranty seals, or third-party openings void warranty.
 4. UNCOLLECTED DEVICES: Repaired or cancelled devices must be collected within 30 days of notification. Storage fees or disposal policies apply after 60 days.
 5. DIAGNOSTIC FEE: Complex board-level diagnostics may incur a standard inspection fee if the customer declines the repair quote after teardown.`;
+
+const STARTER_REPAIR_ISSUES = [
+  "Screen/display",
+  "Battery/power",
+  "Charging",
+  "Camera",
+  "Speaker/microphone",
+  "Buttons",
+  "Water/liquid damage",
+  "Software",
+  "Other",
+];
 
 interface SeedStaffInput {
   id: string;
@@ -63,6 +80,62 @@ const STARTER_STAFF: SeedStaffInput[] = [
     email: "danish.tech@afixgadget.my",
     role: "TECHNICIAN",
     pin: "3333",
+    outletId: HQ_OUTLET_ID,
+  },
+  {
+    id: "seed-user-tech-hq-2",
+    name: "Farhan (Technician)",
+    email: "farhan.tech@afixgadget.my",
+    role: "TECHNICIAN",
+    pin: "6001",
+    outletId: HQ_OUTLET_ID,
+  },
+  {
+    id: "seed-user-tech-hq-3",
+    name: "Amirul (Technician)",
+    email: "amirul.tech@afixgadget.my",
+    role: "TECHNICIAN",
+    pin: "6002",
+    outletId: HQ_OUTLET_ID,
+  },
+  {
+    id: "seed-user-tech-hq-4",
+    name: "Irfan (Technician)",
+    email: "irfan.tech@afixgadget.my",
+    role: "TECHNICIAN",
+    pin: "6003",
+    outletId: HQ_OUTLET_ID,
+  },
+  {
+    id: "seed-user-tech-hq-5",
+    name: "Naim (Technician)",
+    email: "naim.tech@afixgadget.my",
+    role: "TECHNICIAN",
+    pin: "6004",
+    outletId: HQ_OUTLET_ID,
+  },
+  {
+    id: "seed-user-tech-hq-6",
+    name: "Hakimi (Technician)",
+    email: "hakimi.tech@afixgadget.my",
+    role: "TECHNICIAN",
+    pin: "6005",
+    outletId: HQ_OUTLET_ID,
+  },
+  {
+    id: "seed-user-tech-hq-7",
+    name: "Aiman (Technician)",
+    email: "aiman.tech@afixgadget.my",
+    role: "TECHNICIAN",
+    pin: "6006",
+    outletId: HQ_OUTLET_ID,
+  },
+  {
+    id: "seed-user-tech-hq-8",
+    name: "Zikri (Technician)",
+    email: "zikri.tech@afixgadget.my",
+    role: "TECHNICIAN",
+    pin: "6007",
     outletId: HQ_OUTLET_ID,
   },
   {
@@ -450,6 +523,138 @@ async function seed() {
         }
       }
     }
+
+    // 5. Starter issue options for repair categories
+    for (const cat of STARTER_TAXONOMY.filter((entry) =>
+      entry.scopes.includes("REPAIR"),
+    )) {
+      const [category] = await tx
+        .select({ id: categories.id })
+        .from(categories)
+        .where(eq(categories.slug, cat.slug))
+        .limit(1);
+
+      if (!category) {
+        throw new Error(`Unable to find repair category "${cat.name}".`);
+      }
+
+      const [existingOption] = await tx
+        .select({ id: repairIssueOptions.id })
+        .from(repairIssueOptions)
+        .where(eq(repairIssueOptions.categoryId, category.id))
+        .limit(1);
+
+      if (!existingOption) {
+        await tx.insert(repairIssueOptions).values(
+          STARTER_REPAIR_ISSUES.map((label, sortOrder) => ({
+            categoryId: category.id,
+            label,
+            sortOrder,
+            status: "ACTIVE" as const,
+          })),
+        );
+      }
+    }
+
+    // 6. Returning-customer intake example
+    const [repeatCustomer] = await tx
+      .insert(customers)
+      .values({
+        name: "Nadia Rahman",
+        phone: "+60123456789",
+        notes: "Returning customer demo",
+      })
+      .onConflictDoUpdate({
+        target: customers.phone,
+        set: {
+          name: "Nadia Rahman",
+          notes: "Returning customer demo",
+        },
+      })
+      .returning({ id: customers.id });
+
+    const [repeatCustomerModel] = await tx
+      .select({ id: models.id })
+      .from(models)
+      .innerJoin(brands, eq(models.brandId, brands.id))
+      .innerJoin(categories, eq(brands.categoryId, categories.id))
+      .where(
+        and(
+          eq(categories.slug, "smartphones"),
+          eq(brands.slug, "apple"),
+          eq(models.slug, "iphone-15-pro-max"),
+        ),
+      )
+      .limit(1);
+
+    if (!repeatCustomerModel) {
+      throw new Error("Unable to find the demo returning-customer device.");
+    }
+
+    const priorRepairCreatedAt = new Date("2025-11-14T10:00:00.000Z");
+    const priorRepairCompletedAt = new Date("2025-11-14T12:30:00.000Z");
+    const repeatRepairId = "00000000-0000-4000-8000-000000000301";
+    await tx
+      .insert(repairTickets)
+      .values({
+        id: repeatRepairId,
+        ticketNo: "DEMO-REPEAT-CUSTOMER-001",
+        trackingToken: "demo-repeat-customer-tracking-token",
+        outletId: HQ_OUTLET_ID,
+        customerId: repeatCustomer.id,
+        modelId: repeatCustomerModel.id,
+        reportedIssue: "Previous repair demo: screen replacement",
+        estimatedPrice: "450.00",
+        status: "COMPLETED",
+        createdById: OWNER_USER_ID,
+        tncSnapshot: DEFAULT_MALAYSIAN_TNC,
+        createdAt: priorRepairCreatedAt,
+        completedAt: priorRepairCompletedAt,
+      })
+      .onConflictDoUpdate({
+        target: repairTickets.ticketNo,
+        set: {
+          customerId: repeatCustomer.id,
+          modelId: repeatCustomerModel.id,
+          reportedIssue: "Previous repair demo: screen replacement",
+          estimatedPrice: "450.00",
+          status: "COMPLETED",
+          createdById: OWNER_USER_ID,
+          tncSnapshot: DEFAULT_MALAYSIAN_TNC,
+          createdAt: priorRepairCreatedAt,
+          completedAt: priorRepairCompletedAt,
+        },
+      });
+
+    await tx
+      .insert(repairStatusLogs)
+      .values([
+        {
+          id: "00000000-0000-4000-8000-000000000302",
+          repairTicketId: repeatRepairId,
+          fromStatus: null,
+          toStatus: "INTAKE",
+          note: "Demo historical repair",
+          changedById: OWNER_USER_ID,
+          createdAt: priorRepairCreatedAt,
+        },
+        {
+          id: "00000000-0000-4000-8000-000000000303",
+          repairTicketId: repeatRepairId,
+          fromStatus: "READY",
+          toStatus: "COMPLETED",
+          note: "Demo repair collected",
+          changedById: OWNER_USER_ID,
+          createdAt: priorRepairCompletedAt,
+        },
+      ])
+      .onConflictDoUpdate({
+        target: repairStatusLogs.id,
+        set: {
+          repairTicketId: repeatRepairId,
+          changedById: OWNER_USER_ID,
+        },
+      });
   });
 
   console.log("Seed completed successfully.\n");
@@ -463,6 +668,7 @@ async function seed() {
     })),
   );
   console.log(`Owner Login -> ${OWNER_EMAIL} / ${OWNER_PASSWORD}`);
+  console.log("Returning customer demo -> +60 12-345 6789 (iPhone 15 Pro Max)");
 }
 
 seed()

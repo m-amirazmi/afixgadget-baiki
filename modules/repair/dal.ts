@@ -7,18 +7,22 @@ import {
   brands,
   catalogItems,
   categories,
+  categoryScopes,
   customers,
   models,
   outlets,
   repairAttachments,
+  repairIssueOptions,
   repairStatusLogs,
   repairTicketItems,
+  repairTicketIssues,
   repairTickets,
   serializedUnits,
   shopSettings,
   users,
   type Customer,
   type RepairAttachment,
+  type RepairIssueOption,
   type RepairStatusLog,
   type RepairTicket,
   type RepairTicketItem,
@@ -28,8 +32,11 @@ import type {
   AddRepairAttachmentInput,
   AddRepairTicketItemInput,
   CreateRepairTicketInput,
+  PublicRepairTrackerDTO,
   RepairStatus,
   UpdateRepairStatusInput,
+  SaveRepairIssueOptionInput,
+  UpdateRepairIssueOptionStatusInput,
   UpsertCustomerInput,
 } from "./schema";
 
@@ -49,6 +56,7 @@ export type RepairTicketSummaryDTO = RepairTicket & {
 export type RepairTicketDetailDTO = RepairTicketSummaryDTO & {
   categoryName: string;
   createdByName: string;
+  selectedIssues: { id: string; label: string }[];
   items: (RepairTicketItem & {
     itemType: "RETAIL" | "PART" | "SERVICE";
     addedByName: string;
@@ -59,46 +67,8 @@ export type RepairTicketDetailDTO = RepairTicketSummaryDTO & {
   })[];
 };
 
-export type PublicRepairTrackerDTO = {
-  ticketNo: string;
-  trackingToken: string;
-  status: RepairStatus;
-  outletName: string;
-  outletPhone: string | null;
-  customerName: string;
-  brandName: string;
-  modelName: string;
-  deviceImeiOrSerial: string | null;
-  reportedIssue: string;
-  technicianNotes: string | null;
-  estimatedPrice: string;
-  billedTotal: string;
-  tncSnapshot: string;
-  customerSignature: string | null;
-  signedAt: Date | null;
-  completedAt: Date | null;
-  createdAt: Date;
-  items: {
-    id: string;
-    description: string;
-    quantity: number;
-    unitPrice: string;
-    lineTotal: string;
-  }[];
-  attachments: {
-    id: string;
-    stage: RepairAttachment["stage"];
-    objectKey: string;
-    caption: string | null;
-    createdAt: Date;
-  }[];
-  statusLogs: {
-    id: string;
-    fromStatus: RepairStatus | null;
-    toStatus: RepairStatus;
-    note: string | null;
-    createdAt: Date;
-  }[];
+export type RepairIssueOptionSettingsDTO = RepairIssueOption & {
+  categoryName: string;
 };
 
 function toCents(amount: string | number): number {
@@ -154,6 +124,139 @@ export async function findCustomerByPhone(
   return customer ?? null;
 }
 
+export async function findCustomerIntakeDetailsByPhone(
+  phone: string,
+  executor: DbExecutor = db,
+): Promise<{
+  customer: Customer;
+  recentDevice: { categoryId: string; brandId: string; modelId: string } | null;
+} | null> {
+  const customer = await findCustomerByPhone(phone, executor);
+  if (!customer) return null;
+
+  const [recentDevice] = await executor
+    .select({
+      categoryId: categories.id,
+      brandId: brands.id,
+      modelId: models.id,
+    })
+    .from(repairTickets)
+    .innerJoin(models, eq(repairTickets.modelId, models.id))
+    .innerJoin(brands, eq(models.brandId, brands.id))
+    .innerJoin(categories, eq(brands.categoryId, categories.id))
+    .where(eq(repairTickets.customerId, customer.id))
+    .orderBy(desc(repairTickets.createdAt))
+    .limit(1);
+
+  return { customer, recentDevice: recentDevice ?? null };
+}
+
+export async function listRepairIssueOptions(
+  options?: { categoryId?: string; includeInactive?: boolean },
+  executor: DbExecutor = db,
+): Promise<RepairIssueOptionSettingsDTO[]> {
+  const filters = [
+    eq(categoryScopes.scope, "REPAIR"),
+    eq(categories.status, "ACTIVE"),
+  ];
+  if (!options?.includeInactive) {
+    filters.push(eq(repairIssueOptions.status, "ACTIVE"));
+  }
+  if (options?.categoryId) {
+    filters.push(eq(repairIssueOptions.categoryId, options.categoryId));
+  }
+
+  const rows = await executor
+    .select({
+      issue: repairIssueOptions,
+      categoryName: categories.name,
+    })
+    .from(repairIssueOptions)
+    .innerJoin(categories, eq(repairIssueOptions.categoryId, categories.id))
+    .innerJoin(
+      categoryScopes,
+      eq(repairIssueOptions.categoryId, categoryScopes.categoryId),
+    )
+    .where(and(...filters))
+    .orderBy(
+      asc(categories.sortOrder),
+      asc(repairIssueOptions.sortOrder),
+      asc(repairIssueOptions.label),
+    );
+
+  return rows.map(({ issue, categoryName }) => ({
+    ...issue,
+    categoryName,
+  }));
+}
+
+export async function saveRepairIssueOption(
+  input: SaveRepairIssueOptionInput,
+): Promise<RepairIssueOption> {
+  return db.transaction(async (tx) => {
+    const [category] = await tx
+      .select({ id: categories.id })
+      .from(categories)
+      .innerJoin(
+        categoryScopes,
+        eq(categories.id, categoryScopes.categoryId),
+      )
+      .where(
+        and(
+          eq(categories.id, input.categoryId),
+          eq(categories.status, "ACTIVE"),
+          eq(categoryScopes.scope, "REPAIR"),
+        ),
+      )
+      .limit(1);
+
+    if (!category) {
+      throw new Error("Select an active repair device category.");
+    }
+
+    if (input.id) {
+      const [updated] = await tx
+        .update(repairIssueOptions)
+        .set({
+          categoryId: input.categoryId,
+          label: input.label,
+          sortOrder: input.sortOrder,
+          status: input.status,
+        })
+        .where(eq(repairIssueOptions.id, input.id))
+        .returning();
+
+      if (!updated) throw new Error("Repair issue option not found.");
+      return updated;
+    }
+
+    const [created] = await tx
+      .insert(repairIssueOptions)
+      .values({
+        categoryId: input.categoryId,
+        label: input.label,
+        sortOrder: input.sortOrder,
+        status: input.status,
+      })
+      .returning();
+
+    return created;
+  });
+}
+
+export async function updateRepairIssueOptionStatus(
+  input: UpdateRepairIssueOptionStatusInput,
+): Promise<RepairIssueOption> {
+  const [updated] = await db
+    .update(repairIssueOptions)
+    .set({ status: input.status })
+    .where(eq(repairIssueOptions.id, input.id))
+    .returning();
+
+  if (!updated) throw new Error("Repair issue option not found.");
+  return updated;
+}
+
 export async function upsertCustomerByPhone(
   input: UpsertCustomerInput,
   executor: DbExecutor = db,
@@ -193,6 +296,44 @@ export async function createRepairTicket(
     if (!settings) {
       throw new Error("Shop settings must be configured before intake");
     }
+
+    const [device] = await tx
+      .select({ categoryId: brands.categoryId })
+      .from(models)
+      .innerJoin(brands, eq(models.brandId, brands.id))
+      .where(eq(models.id, input.modelId))
+      .limit(1);
+
+    if (!device) {
+      throw new Error("Selected device model is not available.");
+    }
+
+    const issueOptions = await tx
+      .select({
+        id: repairIssueOptions.id,
+        label: repairIssueOptions.label,
+      })
+      .from(repairIssueOptions)
+      .where(
+        and(
+          inArray(repairIssueOptions.id, input.selectedIssueOptionIds),
+          eq(repairIssueOptions.categoryId, device.categoryId),
+          eq(repairIssueOptions.status, "ACTIVE"),
+        ),
+      );
+
+    if (issueOptions.length !== input.selectedIssueOptionIds.length) {
+      throw new Error("Selected issue choices are invalid for this device.");
+    }
+
+    const issueOptionsById = new Map(
+      issueOptions.map((option) => [option.id, option]),
+    );
+    const selectedIssues = input.selectedIssueOptionIds.map((id) => {
+      const option = issueOptionsById.get(id);
+      if (!option) throw new Error("Selected issue choice is unavailable.");
+      return option;
+    });
 
     const customer = await upsertCustomerByPhone(
       {
@@ -236,6 +377,14 @@ export async function createRepairTicket(
         : "Ticket created in intake queue",
       changedById: staffId,
     });
+
+    await tx.insert(repairTicketIssues).values(
+      selectedIssues.map((issue) => ({
+        repairTicketId: ticket.id,
+        issueOptionId: issue.id,
+        labelSnapshot: issue.label,
+      })),
+    );
 
     if (input.intakeAttachmentKeys.length > 0) {
       await tx.insert(repairAttachments).values(
@@ -695,7 +844,8 @@ export async function getRepairTicketDetail(
     header.ticket.assignedTechnicianId,
   ].filter((id): id is string => Boolean(id));
 
-  const [staffRows, itemRows, attachmentRows, logRows] = await Promise.all([
+  const [staffRows, itemRows, issueRows, attachmentRows, logRows] =
+    await Promise.all([
     executor
       .select({ id: users.id, name: users.name })
       .from(users)
@@ -716,6 +866,11 @@ export async function getRepairTicketDetail(
       .orderBy(asc(repairTicketItems.createdAt)),
     executor
       .select()
+      .from(repairTicketIssues)
+      .where(eq(repairTicketIssues.repairTicketId, ticketId))
+      .orderBy(asc(repairTicketIssues.createdAt)),
+    executor
+      .select()
       .from(repairAttachments)
       .where(eq(repairAttachments.repairTicketId, ticketId))
       .orderBy(asc(repairAttachments.createdAt)),
@@ -728,7 +883,7 @@ export async function getRepairTicketDetail(
       .innerJoin(users, eq(repairStatusLogs.changedById, users.id))
       .where(eq(repairStatusLogs.repairTicketId, ticketId))
       .orderBy(asc(repairStatusLogs.createdAt)),
-  ]);
+    ]);
 
   const staffNameMap = new Map(staffRows.map((s) => [s.id, s.name]));
   const items = itemRows.map((r) => ({
@@ -755,6 +910,10 @@ export async function getRepairTicketDetail(
       : null,
     createdByName: staffNameMap.get(header.ticket.createdById) ?? "Staff",
     billedTotal: fromCents(billedCents),
+    selectedIssues: issueRows.map((issue) => ({
+      id: issue.issueOptionId,
+      label: issue.labelSnapshot,
+    })),
     items,
     attachments: attachmentRows,
     statusLogs: logRows.map((l) => ({
@@ -787,12 +946,17 @@ export async function getRepairTicketByTrackingToken(
 
   if (!header) return null;
 
-  const [itemRows, attachmentRows, logRows] = await Promise.all([
+  const [itemRows, issueRows, attachmentRows, logRows] = await Promise.all([
     executor
       .select()
       .from(repairTicketItems)
       .where(eq(repairTicketItems.repairTicketId, header.ticket.id))
       .orderBy(asc(repairTicketItems.createdAt)),
+    executor
+      .select()
+      .from(repairTicketIssues)
+      .where(eq(repairTicketIssues.repairTicketId, header.ticket.id))
+      .orderBy(asc(repairTicketIssues.createdAt)),
     executor
       .select()
       .from(repairAttachments)
@@ -832,6 +996,7 @@ export async function getRepairTicketByTrackingToken(
     modelName: header.modelName,
     deviceImeiOrSerial: header.ticket.deviceImeiOrSerial,
     reportedIssue: header.ticket.reportedIssue,
+    selectedIssues: issueRows.map((issue) => issue.labelSnapshot),
     technicianNotes: header.ticket.technicianNotes,
     estimatedPrice: header.ticket.estimatedPrice,
     billedTotal: fromCents(billedCents),

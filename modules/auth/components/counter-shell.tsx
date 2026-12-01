@@ -50,6 +50,7 @@ import {
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  type CSSProperties,
   type ComponentType,
   type ReactNode,
   useCallback,
@@ -551,12 +552,12 @@ export function CounterShell({
 
       {/* Left Sidebar (Always Dark Obsidian like afixgadget.com) */}
       <aside
-        className={`dark fixed top-1.5 bottom-0 left-0 z-50 flex w-64 flex-col border-r border-border bg-background text-foreground transition-all duration-200 lg:sticky lg:top-1.5 print:hidden ${
+        className={`dark fixed top-1.5 bottom-0 left-0 z-50 flex w-64 flex-col overflow-hidden border-r border-border bg-background text-foreground transition-all duration-200 print:hidden ${
           collapsed ? "lg:w-[72px]" : "lg:w-64"
         } ${mobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"}`}
       >
         {/* Brand Header */}
-        <div className="mt-1.5 flex h-14 items-center justify-between border-b border-border px-3.5">
+        <div className="flex h-14 items-center justify-between border-b border-border px-3.5">
           <Link
             href="/pos"
             className="flex items-center gap-2.5 overflow-hidden"
@@ -588,7 +589,7 @@ export function CounterShell({
         </div>
 
         {/* Navigation Links */}
-        <nav className="flex-1 space-y-5 overflow-y-auto px-2.5 py-6">
+        <nav className="min-h-0 flex-1 space-y-5 overflow-hidden px-2.5 py-6">
           {navSections.map((section) => (
             <div key={section.label} className="space-y-1">
               {(!collapsed || mobileOpen) && (
@@ -644,12 +645,12 @@ export function CounterShell({
         </div>
 
         {/* Bottom Collapse Toggle (Desktop) */}
-        <div className="hidden border-t border-border p-2.5 lg:block">
+        <div className="hidden border-t border-border p-3 lg:block">
           <button
             type="button"
             onClick={() => setCollapsed((prev) => !prev)}
             aria-label={collapsed ? t("expandMenu") : t("collapseMenu")}
-            className="flex w-full items-center justify-center gap-2 rounded-none border border-border bg-card py-2 text-xs font-bold tracking-wider text-muted-foreground uppercase transition-colors hover:border-primary hover:text-primary"
+            className="flex h-11 w-full items-center justify-center gap-2 rounded-none border border-border bg-card text-xs font-bold tracking-wider text-muted-foreground uppercase transition-colors hover:border-primary hover:text-primary"
           >
             {collapsed ? (
               <ChevronRight className="h-4 w-4" />
@@ -664,7 +665,14 @@ export function CounterShell({
       </aside>
 
       {/* Right Main Column: Top Header + Workspace */}
-      <div className="afix-grid-bg flex min-h-screen min-w-0 flex-1 flex-col">
+      <div
+        className="afix-grid-bg flex min-h-screen min-w-0 flex-1 flex-col lg:ml-[var(--counter-sidebar-width)]"
+        style={
+          {
+            "--counter-sidebar-width": collapsed ? "72px" : "256px",
+          } as CSSProperties
+        }
+      >
         {/* Top Counter Header */}
         <header className="fixed inset-x-0 top-1.5 z-30 flex h-14 items-center justify-between gap-2 border-b border-border bg-background/95 px-2 text-foreground shadow-sm backdrop-blur print:hidden sm:gap-3 sm:px-6 lg:sticky lg:inset-x-auto">
           {/* Left: Mobile Trigger + Active Branch Switcher / Badge */}

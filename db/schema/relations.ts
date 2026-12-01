@@ -8,9 +8,11 @@ import {
 } from "./catalog";
 import {
   customers,
+  repairIssueOptions,
   repairAttachments,
   repairStatusLogs,
   repairTicketItems,
+  repairTicketIssues,
   repairTickets,
 } from "./repair";
 import { saleItems, sales } from "./sales";
@@ -75,6 +77,7 @@ export const categoriesRelations = relations(categories, ({ many }) => ({
   scopes: many(categoryScopes),
   brands: many(brands),
   catalogItems: many(catalogItems),
+  repairIssueOptions: many(repairIssueOptions),
 }));
 
 export const categoryScopesRelations = relations(categoryScopes, ({ one }) => ({
@@ -200,9 +203,35 @@ export const repairTicketsRelations = relations(
       relationName: "createdBy",
     }),
     items: many(repairTicketItems),
+    issues: many(repairTicketIssues),
     attachments: many(repairAttachments),
     statusLogs: many(repairStatusLogs),
     saleItems: many(saleItems),
+  }),
+);
+
+export const repairIssueOptionsRelations = relations(
+  repairIssueOptions,
+  ({ one, many }) => ({
+    category: one(categories, {
+      fields: [repairIssueOptions.categoryId],
+      references: [categories.id],
+    }),
+    tickets: many(repairTicketIssues),
+  }),
+);
+
+export const repairTicketIssuesRelations = relations(
+  repairTicketIssues,
+  ({ one }) => ({
+    repairTicket: one(repairTickets, {
+      fields: [repairTicketIssues.repairTicketId],
+      references: [repairTickets.id],
+    }),
+    issueOption: one(repairIssueOptions, {
+      fields: [repairTicketIssues.issueOptionId],
+      references: [repairIssueOptions.id],
+    }),
   }),
 );
 

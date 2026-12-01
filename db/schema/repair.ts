@@ -4,14 +4,20 @@ import {
   numeric,
   pgEnum,
   pgTable,
+  primaryKey,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 import { users } from "./auth";
 import { catalogItems, serializedUnits } from "./catalog";
 import { outlets } from "./shop";
-import { models } from "./taxonomy";
+import {
+  categories,
+  models,
+  taxonomyStatusEnum,
+} from "./taxonomy";
 
 export const repairStatusEnum = pgEnum("repair_status", [
   "INTAKE",
@@ -60,7 +66,7 @@ export const repairTickets = pgTable(
       .references(() => models.id, { onDelete: "restrict" }),
     deviceImeiOrSerial: text("device_imei_or_serial"),
     devicePasscode: text("device_passcode"),
-    reportedIssue: text("reported_issue").notNull(),
+    reportedIssue: text("reported_issue"),
     technicianNotes: text("technician_notes"),
     estimatedPrice: numeric("estimated_price", { precision: 10, scale: 2 })
       .default("0.00")
@@ -89,6 +95,58 @@ export const repairTickets = pgTable(
     index("repair_tickets_outlet_status_idx").on(table.outletId, table.status),
     index("repair_tickets_customer_id_idx").on(table.customerId),
     index("repair_tickets_technician_idx").on(table.assignedTechnicianId),
+  ],
+);
+
+export const repairIssueOptions = pgTable(
+  "repair_issue_options",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    categoryId: uuid("category_id")
+      .notNull()
+      .references(() => categories.id, { onDelete: "restrict" }),
+    label: text("label").notNull(),
+    sortOrder: integer("sort_order").default(0).notNull(),
+    status: taxonomyStatusEnum("status").default("ACTIVE").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => [
+    uniqueIndex("repair_issue_options_category_label_uidx").on(
+      table.categoryId,
+      table.label,
+    ),
+    index("repair_issue_options_category_status_idx").on(
+      table.categoryId,
+      table.status,
+    ),
+  ],
+);
+
+export const repairTicketIssues = pgTable(
+  "repair_ticket_issues",
+  {
+    repairTicketId: uuid("repair_ticket_id")
+      .notNull()
+      .references(() => repairTickets.id, { onDelete: "cascade" }),
+    issueOptionId: uuid("issue_option_id")
+      .notNull()
+      .references(() => repairIssueOptions.id, { onDelete: "restrict" }),
+    labelSnapshot: text("label_snapshot").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.repairTicketId, table.issueOptionId],
+    }),
+    index("repair_ticket_issues_option_id_idx").on(table.issueOptionId),
   ],
 );
 
@@ -170,6 +228,12 @@ export type NewCustomer = typeof customers.$inferInsert;
 
 export type RepairTicket = typeof repairTickets.$inferSelect;
 export type NewRepairTicket = typeof repairTickets.$inferInsert;
+
+export type RepairIssueOption = typeof repairIssueOptions.$inferSelect;
+export type NewRepairIssueOption = typeof repairIssueOptions.$inferInsert;
+
+export type RepairTicketIssue = typeof repairTicketIssues.$inferSelect;
+export type NewRepairTicketIssue = typeof repairTicketIssues.$inferInsert;
 
 export type RepairTicketItem = typeof repairTicketItems.$inferSelect;
 export type NewRepairTicketItem = typeof repairTicketItems.$inferInsert;
