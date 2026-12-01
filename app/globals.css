@@ -4,12 +4,18 @@
 
 @custom-variant dark (&:is(.dark *));
 
+.intake-terms-dialog::backdrop {
+  background: rgb(0 0 0 / 60%);
+  backdrop-filter: blur(6px);
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-sans);
-  --font-mono: 'SF Mono', 'Fira Code', monospace;
-  --font-serif: Georgia, serif;
+  --font-sans: var(--font-outfit), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-fira-code), ui-monospace, SFMono-Regular, monospace;
+  --font-serif: var(--font-merriweather), Georgia, serif;
+  --font-heading: var(--font-outfit), ui-sans-serif, system-ui, sans-serif;
   --radius: 0.25rem;
   --tracking-tighter: calc(var(--tracking-normal) - 0.05em);
   --tracking-tight: calc(var(--tracking-normal) - 0.025em);
@@ -80,10 +86,10 @@
   --card-foreground: #1d1d1f;
   --popover: #ffffff;
   --popover-foreground: #1d1d1f;
-  --primary: #ffd100;
-  --primary-foreground: #111114;
-  --secondary: #e6b800;
-  --secondary-foreground: #111114;
+  --primary: oklch(0.18 0.01 260);
+  --primary-foreground: oklch(0.98 0 0);
+  --secondary: #e4e4e7;
+  --secondary-foreground: #18181b;
   --muted: #ececef;
   --muted-foreground: #68686d;
   --accent: #fff3b0;
@@ -92,7 +98,7 @@
   --destructive-foreground: #ffffff;
   --border: #d4d4d8;
   --input: #d4d4d8;
-  --ring: #8a6d00;
+  --ring: oklch(0.78 0.16 85);
   --chart-1: #b38f00;
   --chart-2: #1d4ed8;
   --chart-3: #0f766e;
@@ -107,9 +113,6 @@
   --sidebar-accent-foreground: #ffd100;
   --sidebar-border: #303036;
   --sidebar-ring: #ffd100;
-  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', sans-serif;
-  --font-serif: Georgia, serif;
-  --font-mono: 'SF Mono', 'Fira Code', monospace;
   --shadow-color: #000000;
   --shadow-opacity: 0.05;
   --shadow-blur: 20px;
@@ -120,11 +123,16 @@
   --spacing: 0.25rem;
   --shadow-2xs: 0px 4px 20px 0px hsl(0 0% 0% / 0.03);
   --shadow-xs: 0px 4px 20px 0px hsl(0 0% 0% / 0.03);
-  --shadow-sm: 0px 4px 20px 0px hsl(0 0% 0% / 0.05), 0px 1px 2px -1px hsl(0 0% 0% / 0.05);
-  --shadow: 0px 4px 20px 0px hsl(0 0% 0% / 0.05), 0px 1px 2px -1px hsl(0 0% 0% / 0.05);
-  --shadow-md: 0px 4px 20px 0px hsl(0 0% 0% / 0.05), 0px 2px 4px -1px hsl(0 0% 0% / 0.05);
-  --shadow-lg: 0px 4px 20px 0px hsl(0 0% 0% / 0.05), 0px 4px 6px -1px hsl(0 0% 0% / 0.05);
-  --shadow-xl: 0px 4px 20px 0px hsl(0 0% 0% / 0.05), 0px 8px 10px -1px hsl(0 0% 0% / 0.05);
+  --shadow-sm:
+    0px 4px 20px 0px hsl(0 0% 0% / 0.05), 0px 1px 2px -1px hsl(0 0% 0% / 0.05);
+  --shadow:
+    0px 4px 20px 0px hsl(0 0% 0% / 0.05), 0px 1px 2px -1px hsl(0 0% 0% / 0.05);
+  --shadow-md:
+    0px 4px 20px 0px hsl(0 0% 0% / 0.05), 0px 2px 4px -1px hsl(0 0% 0% / 0.05);
+  --shadow-lg:
+    0px 4px 20px 0px hsl(0 0% 0% / 0.05), 0px 4px 6px -1px hsl(0 0% 0% / 0.05);
+  --shadow-xl:
+    0px 4px 20px 0px hsl(0 0% 0% / 0.05), 0px 8px 10px -1px hsl(0 0% 0% / 0.05);
   --shadow-2xl: 0px 4px 20px 0px hsl(0 0% 0% / 0.13);
   --tracking-normal: -0.022em;
 }
@@ -136,8 +144,8 @@
   --card-foreground: #f5f5f5;
   --popover: #222226;
   --popover-foreground: #f5f5f5;
-  --primary: #ffd100;
-  --primary-foreground: #111114;
+  --primary: oklch(0.86 0.17 92);
+  --primary-foreground: oklch(0.15 0.02 90);
   --secondary: #e6b800;
   --secondary-foreground: #111114;
   --muted: #242428;
@@ -163,9 +171,6 @@
   --sidebar-accent-foreground: #ffd100;
   --sidebar-border: #303036;
   --sidebar-ring: #ffd100;
-  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', sans-serif;
-  --font-serif: Georgia, serif;
-  --font-mono: 'SF Mono', 'Fira Code', monospace;
   --shadow-color: #000000;
   --shadow-opacity: 0.4;
   --shadow-blur: 30px;
@@ -174,14 +179,19 @@
   --shadow-offset-y: 10px;
   --letter-spacing: -0.022em;
   --spacing: 0.25rem;
-  --shadow-2xs: 0px 10px 30px 0px hsl(0 0% 0% / 0.20);
-  --shadow-xs: 0px 10px 30px 0px hsl(0 0% 0% / 0.20);
-  --shadow-sm: 0px 10px 30px 0px hsl(0 0% 0% / 0.40), 0px 1px 2px -1px hsl(0 0% 0% / 0.40);
-  --shadow: 0px 10px 30px 0px hsl(0 0% 0% / 0.40), 0px 1px 2px -1px hsl(0 0% 0% / 0.40);
-  --shadow-md: 0px 10px 30px 0px hsl(0 0% 0% / 0.40), 0px 2px 4px -1px hsl(0 0% 0% / 0.40);
-  --shadow-lg: 0px 10px 30px 0px hsl(0 0% 0% / 0.40), 0px 4px 6px -1px hsl(0 0% 0% / 0.40);
-  --shadow-xl: 0px 10px 30px 0px hsl(0 0% 0% / 0.40), 0px 8px 10px -1px hsl(0 0% 0% / 0.40);
-  --shadow-2xl: 0px 10px 30px 0px hsl(0 0% 0% / 1.00);
+  --shadow-2xs: 0px 10px 30px 0px hsl(0 0% 0% / 0.2);
+  --shadow-xs: 0px 10px 30px 0px hsl(0 0% 0% / 0.2);
+  --shadow-sm:
+    0px 10px 30px 0px hsl(0 0% 0% / 0.4), 0px 1px 2px -1px hsl(0 0% 0% / 0.4);
+  --shadow:
+    0px 10px 30px 0px hsl(0 0% 0% / 0.4), 0px 1px 2px -1px hsl(0 0% 0% / 0.4);
+  --shadow-md:
+    0px 10px 30px 0px hsl(0 0% 0% / 0.4), 0px 2px 4px -1px hsl(0 0% 0% / 0.4);
+  --shadow-lg:
+    0px 10px 30px 0px hsl(0 0% 0% / 0.4), 0px 4px 6px -1px hsl(0 0% 0% / 0.4);
+  --shadow-xl:
+    0px 10px 30px 0px hsl(0 0% 0% / 0.4), 0px 8px 10px -1px hsl(0 0% 0% / 0.4);
+  --shadow-2xl: 0px 10px 30px 0px hsl(0 0% 0% / 1);
 }
 
 @layer base {
@@ -191,8 +201,58 @@
   }
   * {
     @apply border-border outline-ring/50;
+    border-radius: 0 !important;
   }
   html {
     @apply font-sans;
+  }
+}
+
+/* AFIX GADGET Industrial Workshop Utilities */
+@utility afix-grid-bg {
+  background-color: var(--background);
+  background-image:
+    linear-gradient(
+      to right,
+      color-mix(in srgb, var(--foreground) 4%, transparent) 1px,
+      transparent 1px
+    ),
+    linear-gradient(
+      to bottom,
+      color-mix(in srgb, var(--foreground) 4%, transparent) 1px,
+      transparent 1px
+    );
+  background-size: 64px 64px;
+}
+
+@utility afix-accent-bar {
+  border-left: 3px solid #ffd100;
+}
+
+@media print {
+  @page {
+    size: 80mm auto;
+    margin: 2mm;
+  }
+
+  body * {
+    visibility: hidden !important;
+  }
+
+  #intake-thermal-receipt,
+  #intake-thermal-receipt * {
+    visibility: visible !important;
+  }
+
+  #intake-thermal-receipt {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 76mm;
+    color: #000;
+    background: #fff;
+    font-family: monospace;
+    font-size: 12px;
+    letter-spacing: normal;
   }
 }
