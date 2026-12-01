@@ -45,6 +45,11 @@ bun run lint && bun run db:migrate && bun run build
 Use a separate Neon branch for Preview deployments so their migrations cannot
 change the Production database.
 
+Next.js uses the Vercel deployment ID to version static asset URLs and detect
+client/server version skew during navigation. On other hosting platforms, set
+`NEXT_DEPLOYMENT_ID` to a unique value for each deployment and keep it the same
+across all instances of that build.
+
 ## Authentication
 
 Authentication is organized as a feature module in `modules/auth/`: server
