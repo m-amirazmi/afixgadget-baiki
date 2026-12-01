@@ -1,12 +1,5 @@
-import { RoutePlaceholder } from "@/modules/example/components/route-placeholder";
+import { redirect } from "next/navigation";
 
-export default function Home() {
-  return (
-    <RoutePlaceholder
-      description="The production home screen is reserved for the upcoming application UI."
-      exampleHref="/example"
-      exampleLabel="View POS example"
-      title="Home page placeholder"
-    />
-  );
+export default function HomePage() {
+  redirect("/pos");
 }
