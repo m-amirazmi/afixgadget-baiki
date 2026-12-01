@@ -77,13 +77,6 @@ export function CounterLoginPage({
         </div>
       </header>
 
-      <div className="relative z-10 hidden border-b border-border bg-background/80 px-4 py-2 sm:block sm:px-6">
-        <div className="mx-auto flex max-w-6xl justify-end gap-2">
-          <LanguageSwitcher />
-          <ThemeSwitcher />
-        </div>
-      </div>
-
       <div className="relative z-10 mx-auto grid w-full max-w-6xl flex-1 grid-cols-1 items-center gap-10 px-4 py-8 sm:px-6 lg:grid-cols-12">
         <section className="space-y-6 lg:col-span-6">
           <div className="inline-flex items-center gap-2 border border-primary/40 bg-primary/10 px-3 py-1 text-sm font-bold tracking-widest text-primary uppercase">
@@ -162,7 +155,7 @@ export function CounterLoginPage({
             hasTerminalSession={hasTerminalSession}
             terminalUserRole={terminalUserRole}
           />
-          <div className="flex w-full max-w-2xl justify-center gap-2 sm:hidden">
+          <div className="flex w-full max-w-2xl justify-center gap-2">
             <LanguageSwitcher />
             <ThemeSwitcher />
           </div>
