@@ -9,7 +9,6 @@ import {
   type ComponentType,
   type ReactNode,
 } from "react";
-import Link from "next/link";
 import { QRCodeSVG } from "qrcode.react";
 import {
   ArrowLeft,
@@ -1361,12 +1360,6 @@ export function RepairIntakeWizard({
             <ArrowLeft aria-hidden="true" />
             {t("intakeBack")}
           </Button>
-          <Link
-            href="/repairs"
-            className="inline-flex min-h-10 items-center justify-center gap-2 px-3 text-sm font-semibold text-destructive hover:bg-destructive/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-          >
-            {t("intakeCancel")}
-          </Link>
         </div>
         {step < reviewStep ? (
           <Button
