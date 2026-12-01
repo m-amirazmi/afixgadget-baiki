@@ -446,16 +446,24 @@ export function RepairIntakeWizard({
 
   const validateCurrentStep = () => {
     let message: string | null = null;
-    if (step === 0 && !hasSingleCategory && !form.categoryId) {
+    if (step === 0) {
+      const phone = normalizePhone(form.customerPhone);
+      if (phone.length < 7 || phone.length > 25) {
+        message = t("intakePhoneRequired");
+      }
+    }
+
+    if (!message && step === 0 && !hasSingleCategory && !form.categoryId) {
       message = t("intakeCategoryRequired");
-    } else if (step === modelStep && !form.modelId) {
+    } else if (!message && step === modelStep && !form.modelId) {
       message = t("intakeModelRequired");
     } else if (
+      !message &&
       step === issueStep &&
       form.selectedIssueOptionIds.length === 0
     ) {
       message = t("intakeIssueRequired");
-    } else if (step === customerStep) {
+    } else if (!message && step === customerStep) {
       if (!form.customerName.trim()) {
         message = t("intakeNameRequired");
       } else {
@@ -634,6 +642,7 @@ export function RepairIntakeWizard({
                     }
                     maxLength={25}
                     className="h-11 w-full border border-input bg-background px-3 pr-10 text-base outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40"
+                    required
                   />
                   {lookupState === "loading" && (
                     <LoaderCircle className="absolute top-3 right-3 size-5 animate-spin text-muted-foreground" />
