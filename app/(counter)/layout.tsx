@@ -1,11 +1,25 @@
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { outlets, shopSettings } from "@/db/schema";
 import { getOptionalCounterContext } from "@/modules/auth/guards";
 import { CounterShell } from "@/modules/auth/components/counter-shell";
+import { CounterShellLoadingSkeleton } from "@/modules/shared/components/counter-loading-skeleton";
 
-export default async function CounterLayout({
+export default function CounterLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  return (
+    <Suspense fallback={<CounterShellLoadingSkeleton />}>
+      <CounterLayoutContent>{children}</CounterLayoutContent>
+    </Suspense>
+  );
+}
+
+async function CounterLayoutContent({
   children,
 }: {
   children: React.ReactNode;

@@ -47,7 +47,7 @@ import {
   Wrench,
   X,
 } from "lucide-react";
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   type CSSProperties,
@@ -120,6 +120,19 @@ const ROLE_LABELS: Record<StaffRole, string> = {
   TECHNICIAN: "TECHNICIAN",
   FRONTDESK: "FRONTDESK",
 };
+
+function NavLinkPendingIndicator() {
+  const { pending } = useLinkStatus();
+
+  return (
+    <span
+      aria-hidden="true"
+      className={`ml-auto h-1.5 w-1.5 shrink-0 bg-primary transition-opacity ${
+        pending ? "animate-pulse opacity-100" : "opacity-0"
+      }`}
+    />
+  );
+}
 
 interface CounterShellProps {
   shopName: string;
@@ -625,6 +638,7 @@ export function CounterShell({
                     {(!collapsed || mobileOpen) && (
                       <span className="truncate">{t(item.label)}</span>
                     )}
+                    <NavLinkPendingIndicator />
                   </Link>
                 );
               })}
