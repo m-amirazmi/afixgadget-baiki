@@ -7,7 +7,6 @@ import { outlets, users, type Outlet, type User } from "@/db/schema";
 import { auth } from "@/lib/auth";
 import {
   ACTIVE_OUTLET_COOKIE,
-  ACTIVE_STAFF_COOKIE,
   getActiveTerminal,
   getCounterCookieIds,
 } from "./counter-session";

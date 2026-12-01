@@ -10,7 +10,6 @@ import { auth } from "@/lib/auth";
 import {
   clearActiveStaffCookie,
   clearAllCounterCookies,
-  clearTerminalCookie,
   createTerminalToken,
   getActiveTerminal,
   setActiveStaffCookie,
@@ -337,7 +336,7 @@ export async function loginRemoteManagementAction(input: {
     }
 
     if (input.bindTerminal) {
-      let targetOutletId =
+      const targetOutletId =
         user.role === "OUTLET_MANAGER" ? user.outletId : input.outletId;
       if (!targetOutletId) {
         return {
